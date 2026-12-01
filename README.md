@@ -69,6 +69,18 @@ Kata kunci `expect` di `commonMain` berfungsi sebagai janji bahwa suatu fungsi a
    - **Penyebab**: Pada video materi, proyek memakai modul tunggal `:composeApp`, sedangkan template KMP pada proyek ini memisahkan modul menjadi `:desktopApp`, `:androidApp`, dan `:shared` di `settings.gradle.kts`.
    - **Solusi**: Gunakan `./gradlew :desktopApp:run` untuk Desktop dan `./gradlew :androidApp:installDebug` untuk Android.
 
+## 5. Bagian 4 — Hands-on 1–3 dan Tugas Pertemuan 1
+
+### Implementasi Hands-on 1–3 (`commonMain`)
+
+1. **`Handson1PlatformInfo.kt` (Expect/Actual & Tugas Pertemuan 1)**
+   - Menambahkan fungsi `getGreetingMessage()` yang memanggil `namaPlatform()` (deklarasi `expect`/`actual`) untuk mengembalikan `"Halo dari ${namaPlatform()}!"`.
+   - `Handson1Screen()` menampilkan sapaan lengkap `Greeting().greet()` (`Halo, Marcel Kevin Togap Siagian!`, `NIM: 123140054`, dan nama platform) serta tombol interaktif `"Cek platform"` dengan `AnimatedVisibility`.
+2. **`Handson2Counter.kt` (State & Recomposition)**
+   - `Handson2Screen()` menyimpan `var count by remember { mutableStateOf(0) }`, menampilkan `"Nilai: $count"`, dan menyediakan tombol `+` (`count++`) serta `-` (`count--`).
+3. **`Handson3ProfileCard.kt` (Layout Dasar `Card`, `Column`, `Row`, `Modifier`)**
+   - `Handson3Screen()` menampilkan kartu profil dengan `Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp))` berisi `Nama: Marcel Kevin Togap Siagian`, `NIM: 123140054`, dan `Platform: ${namaPlatform()}` dalam `Row`.
+
 ## Screenshot Aplikasi
 
 ### Desktop (JVM)
