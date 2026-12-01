@@ -1,9 +1,7 @@
 package org.example.project
 
 class Greeting {
-    private val platform = getPlatform()
-
     fun greet(): String {
-        return sayHello(platform.name)
+        return "Halo, Marcel Kevin Togap Siagian!\nNIM: 123140054\n${sapaan()}"
     }
 }

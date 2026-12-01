@@ -1,35 +1,55 @@
-This is a Kotlin Multiplatform project targeting Android, iOS, Desktop (JVM).
+# LaporKampus
 
-* [/iosApp](./iosApp/iosApp) contains an iOS application. Even if you’re sharing your UI with Compose Multiplatform,
-  you need this entry point for your iOS app. This is also where you should add SwiftUI code for your project.
+Proyek Kotlin Multiplatform (KMP) untuk aplikasi LaporKampus dengan target Android, Desktop (JVM), dan iOS.
 
-* [/shared](./shared/src) is for code that will be shared across your Compose Multiplatform applications.
-  It contains several subfolders:
-  - [commonMain](./shared/src/commonMain/kotlin) is for code that’s common for all targets.
-  - Other folders are for Kotlin code that will be compiled for only the platform indicated in the folder name.
-    For example, if you want to use Apple’s CoreCrypto for the iOS part of your Kotlin app,
-    the [iosMain](./shared/src/iosMain/kotlin) folder would be the right place for such calls.
-    Similarly, if you want to edit the Desktop (JVM) specific part, the [jvmMain](./shared/src/jvmMain/kotlin)
-    folder is the appropriate location.
+## Struktur Folder Proyek
 
-### Running the apps
+- `shared/` : Modul utama tempat kode bersama dan kode khusus platform berada.
+  - `shared/src/commonMain/` : Kode Kotlin dan Compose UI (`App.kt`, `Greeting.kt`, `Platform.kt`) serta resource (`composeResources/`) yang dipakai di semua platform.
+  - `shared/src/androidMain/` : Implementasi kode khusus Android (`Platform.android.kt`).
+  - `shared/src/jvmMain/` : Implementasi kode khusus Desktop JVM (`Platform.jvm.kt`).
+  - `shared/src/iosMain/` : Implementasi kode khusus iOS (`Platform.ios.kt` dan `MainViewController.kt`).
+  - `shared/src/*Test/` : Unit test untuk masing-masing target (`commonTest`, `androidHostTest`, `jvmTest`, `iosTest`).
+- `androidApp/` : Modul aplikasi Android (`MainActivity.kt`, `AndroidManifest.xml`, dan resource launcher) yang menjadi entry point untuk memanggil `App()` dari `:shared`.
+- `desktopApp/` : Modul aplikasi Desktop JVM (`main.kt`) yang membuka window desktop `LaporKampus` dan menjalankan `App()` dari `:shared`.
+- `iosApp/` : Proyek Xcode (`iOSApp.swift`, `ContentView.swift`) yang membungkus `MainViewController` dari `:shared` agar bisa berjalan di iOS.
+- `gradle/` dan file konfigurasi root (`build.gradle.kts`, `settings.gradle.kts`, `gradle.properties`) : Mengatur plugin, daftar modul, serta versi dependensi di `gradle/libs.versions.toml`.
 
-Use the run configurations provided by the run widget in your IDE's toolbar. You can also use these commands and options:
+## 1. Pembagian Kode commonMain dan Folder Platform
 
-- Android app: `./gradlew :androidApp:assembleDebug`
-- Desktop app:
-  - Hot reload: `./gradlew :desktopApp:hotRun --auto`
-  - Standard run: `./gradlew :desktopApp:run`
-- iOS app: open the [/iosApp](./iosApp) directory in Xcode and run it from there.
+Kode LaporKampus yang masuk ke `commonMain`:
+1. `App.kt` (`App()`): Tampilan antarmuka Compose Multiplatform (tombol dan teks sapaan) yang dirender sama di Android, Desktop, maupun iOS.
+2. `Greeting.kt` (`Greeting.greet()`) dan `Platform.kt` (`sapaan()`, `expect fun namaPlatform()`): Logika penyusunan pesan sapaan yang tidak bergantung pada API sistem operasi tertentu.
 
-### Running tests
+Kode LaporKampus yang masuk ke folder platform:
+1. `Platform.android.kt` di `androidMain`: Mengambil informasi versi SDK perangkat Android menggunakan `android.os.Build.VERSION.SDK_INT`.
+2. `Platform.jvm.kt` di `jvmMain` dan `Platform.ios.kt` di `iosMain`: Menyediakan nilai nama platform khusus Desktop (`"Desktop JVM"`) dan iOS (memanggil `UIDevice.currentDevice.systemName()` dari framework UIKit), serta `MainViewController.kt` di `iosMain` sebagai penghubung UI Compose ke iOS.
 
-Use the run button in your IDE's editor gutter, or run tests using Gradle tasks:
+## 2. Contoh expect dan actual untuk Desktop
 
-- Android tests: `./gradlew :shared:testAndroidHostTest`
-- Desktop tests: `./gradlew :shared:jvmTest`
-- iOS tests: `./gradlew :shared:iosSimulatorArm64Test`
+Deklarasi di `commonMain`:
 
----
+```kotlin
+expect fun namaPerangkat(): String
+```
 
-Learn more about [Kotlin Multiplatform](https://www.jetbrains.com/help/kotlin-multiplatform-dev/get-started.html)…
+Implementasi di `jvmMain` (Desktop):
+
+```kotlin
+actual fun namaPerangkat(): String =
+    System.getProperty("os.name") ?: "Desktop JVM"
+```
+
+## 3. Kenapa Compiler Menolak Build Jika actual Hilang?
+
+Kata kunci `expect` di `commonMain` berfungsi sebagai janji bahwa suatu fungsi atau deklarasi pasti disediakan oleh setiap target platform yang ikut dikompilasi. Saat compiler membangun proyek untuk target tertentu (misalnya Android, Desktop, atau iOS), compiler harus mencocokkan deklarasi `expect` tersebut dengan implementasi aslinya (`actual`) yang sesuai nama, parameter, tipe kembalian, dan nama package-nya. Jika `actual` di salah satu target tidak ada, compiler tidak punya implementasi konkret untuk dihubungkan pada platform tersebut, sehingga proses build langsung ditolak agar tidak terjadi kode yang menggantung atau error saat aplikasi dijalankan.
+
+## Screenshot Aplikasi
+
+### Desktop (JVM)
+
+![Screenshot Desktop](./screenshot_desktop.png)
+
+### Android
+
+![Screenshot Android](./screenshot_android.png)
