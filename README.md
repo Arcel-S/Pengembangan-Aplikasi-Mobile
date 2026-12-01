@@ -44,6 +44,31 @@ actual fun namaPerangkat(): String =
 
 Kata kunci `expect` di `commonMain` berfungsi sebagai janji bahwa suatu fungsi atau deklarasi pasti disediakan oleh setiap target platform yang ikut dikompilasi. Saat compiler membangun proyek untuk target tertentu (misalnya Android, Desktop, atau iOS), compiler harus mencocokkan deklarasi `expect` tersebut dengan implementasi aslinya (`actual`) yang sesuai nama, parameter, tipe kembalian, dan nama package-nya. Jika `actual` di salah satu target tidak ada, compiler tidak punya implementasi konkret untuk dihubungkan pada platform tersebut, sehingga proses build langsung ditolak agar tidak terjadi kode yang menggantung atau error saat aplikasi dijalankan.
 
+## 4. Bagian 3 — Implementasi `App.kt` dan Catatan Error
+
+### Perubahan di `App.kt` (`commonMain`)
+
+- Mengganti tampilan template awal di `shared/src/commonMain/kotlin/org/example/project/App.kt` menjadi komponen Compose dengan state `tampil` (`remember { mutableStateOf(false) }`), judul nama mahasiswa (`Marcel Kevin Togap Siagian`), tombol `"Cek platform"`, dan `AnimatedVisibility(tampil)` yang menampilkan hasil `sapaan()`.
+- Menggunakan `Surface(modifier = Modifier.fillMaxSize())` dan `safeContentPadding()` agar teks memiliki kontras yang tepat di Desktop JVM serta tidak tertutup status bar di Android.
+- Karena proyek memakai modul terpisah (`:androidApp`, `:desktopApp`, `:shared`), aplikasi dijalankan melalui:
+  - Desktop: `./gradlew :desktopApp:run`
+  - Android: `./gradlew :androidApp:installDebug`
+
+### Catatan Error yang Ditemui dan Cara Memperbaikinya
+
+1. **`DeviceException: No connected devices!` saat menjalankan `:androidApp:installDebug`**
+   - **Pesan error**:
+     ```text
+     Execution failed for task ':androidApp:installDebug' (registered by plugin 'com.android.internal.application').
+     > com.android.builder.testing.api.DeviceException: No connected devices!
+     ```
+   - **Penyebab**: Tidak ada perangkat Android fisik maupun emulator (AVD) yang terhubung ke `adb` ketika task `installDebug` dijalankan.
+   - **Solusi**: Pastikan perangkat Android aktif dengan USB debugging (`adb devices`) atau siapkan dan jalankan emulator/AVD terlebih dahulu (misalnya membuat AVD `Pixel_API_36` dengan `avdmanager` dan menjalankannya via `emulator -avd Pixel_API_36`), lalu jalankan kembali `./gradlew :androidApp:installDebug`.
+
+2. **Perbedaan nama modul Gradle (`:composeApp` vs `:desktopApp` / `:androidApp`)**
+   - **Penyebab**: Pada video materi, proyek memakai modul tunggal `:composeApp`, sedangkan template KMP pada proyek ini memisahkan modul menjadi `:desktopApp`, `:androidApp`, dan `:shared` di `settings.gradle.kts`.
+   - **Solusi**: Gunakan `./gradlew :desktopApp:run` untuk Desktop dan `./gradlew :androidApp:installDebug` untuk Android.
+
 ## Screenshot Aplikasi
 
 ### Desktop (JVM)
