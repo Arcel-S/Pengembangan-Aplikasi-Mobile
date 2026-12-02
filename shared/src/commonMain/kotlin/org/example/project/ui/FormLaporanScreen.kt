@@ -1,0 +1,94 @@
+package org.example.project.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
+
+/** Layar form laporan berbasis MVVM (Bagian 3 Langkah 10). */
+@Composable
+fun FormLaporanScreen(
+    vm: FormLaporanViewModel = viewModel { FormLaporanViewModel() },
+    modifier: Modifier = Modifier,
+) {
+    val state by vm.uiState.collectAsState()
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text("Form Laporan (MVVM + ViewModel)", style = MaterialTheme.typography.titleMedium)
+        KolomTeks(
+            label = "Judul (${state.judul.length} dari 40)",
+            value = state.judul,
+            onValueChange = vm::ubahJudul,
+            pesanGalat = state.galatJudul,
+        )
+        KolomTeks(
+            label = "Lokasi",
+            value = state.lokasi,
+            onValueChange = vm::ubahLokasi,
+        )
+        KolomTeks(
+            label = "Deskripsi (opsional)",
+            value = state.deskripsi,
+            onValueChange = vm::ubahDeskripsi,
+            singleLine = false,
+            minLines = 3,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(
+                onClick = vm::kosongkan,
+                enabled = !state.sedangMengirim,
+            ) {
+                Text("Kosongkan")
+            }
+            Button(
+                onClick = { vm.kirim() },
+                enabled = state.bisaKirim,
+                modifier = Modifier.weight(1f),
+            ) {
+                if (state.sedangMengirim) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(16.dp),
+                        strokeWidth = 2.dp,
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text("Mengirim...")
+                } else {
+                    Text("Kirim")
+                }
+            }
+        }
+        state.pesan?.let { pesan ->
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    text = pesan,
+                    modifier = Modifier.padding(12.dp),
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+        }
+    }
+}

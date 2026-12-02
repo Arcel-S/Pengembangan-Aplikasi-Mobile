@@ -1,0 +1,22 @@
+package org.example.project.data
+
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import org.example.project.model.Laporan
+
+/** Penyimpanan bersama sementara untuk daftar laporan memakai StateFlow (Bagian 3). */
+object PenyimpananLaporan {
+    private val _daftar = MutableStateFlow(contohTigaLaporan)
+    val daftar: StateFlow<List<Laporan>> = _daftar.asStateFlow()
+
+    fun tambah(judul: String, lokasi: String) = _daftar.update { lama ->
+        val nextId = (lama.maxOfOrNull { it.id } ?: 0) + 1
+        lama + Laporan(nextId, judul, lokasi, null)
+    }
+
+    fun resetUntukUji() {
+        _daftar.value = contohTigaLaporan
+    }
+}
