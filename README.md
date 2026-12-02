@@ -403,3 +403,53 @@ Dilanjutkan pada branch `Pertemuan_7` (bercabang dari `Pertemuan_6`) untuk mengg
 | Mode Pesawat + Tutup & Buka Ulang (Daftar Tetap Ada) | Draf Form Otomatis Pulih Setelah Force-Stop | Kirim Setelah Koneksi Pulih (`#4`) + Draf Terhapus |
 | :---: | :---: | :---: |
 | ![Offline Restart P7](./screenshot_p7_offline_restart.png) | ![Draf Pulih P7](./screenshot_p7_draf_pulih.png) | ![Kirim Sukses P7](./screenshot_p7_kirim_sukses.png) |
+
+---
+
+## 14. Pertemuan 8 — Fitur Khusus Platform (`Pertemuan_8`)
+
+Dilanjutkan pada branch `Pertemuan_8` (bercabang dari `Pertemuan_7`) untuk memisahkan kebutuhan fitur perangkat di `commonMain` dari implementasi per platform (`expect`/`actual` dan `interface` + injeksi lewat titik masuk), menangani izin berbahaya secara aman, serta mengaktifkan kamera foto bukti, deteksi gedung terdekat, dan notifikasi status laporan lokal.
+
+### Ringkasan Implementasi (`Pertemuan8: Bagian 1–3`)
+
+- **Bagian 1 & 2 — `Interface`, `expect`/`actual`, Versi Palsu, dan Tiga Titik Masuk Platform:**
+  - `shared/src/commonMain/kotlin/org/example/project/platform/Pemberitahu.kt`: kontrak `interface Pemberitahu { fun tampilkan(judul: String, isi: String) }` dan `PemberitahuPalsu` (`val pesanTerkirim: MutableList<String> = mutableListOf()`) untuk unit test.
+  - `shared/src/androidMain/.../PemberitahuAndroid.kt`, `jvmMain/.../PemberitahuDesktop.kt` (`println("[Notifikasi] $judul: $isi")`), dan `iosMain/.../PemberitahuIos.kt` (`UNUserNotificationCenter`).
+  - `shared/src/commonMain/kotlin/org/example/project/ui/DetailViewModel.kt`: menerima `pemberitahu: Pemberitahu?`, menyediakan `kabari(status)` -> `"Laporan #$id"`, dan memanggilnya saat `ubahStatus(statusBaru)`.
+  - `shared/src/commonMain/kotlin/org/example/project/platform/PenyediaLokasi.kt` & `domain/GedungTerdekat.kt`: `data class Koordinat(lat, lon)`, `interface PenyediaLokasi`, `PenyediaLokasiPalsu`, `GEDUNG_KAMPUS`, dan fungsi murni `gedungTerdekat(posisi, gedung)` berbasis selisih kuadrat lintang-bujur, lengkap dengan `PenyediaLokasiAndroid` (`LocationManager`), `PenyediaLokasiDesktop` (`null`), dan `PenyediaLokasiIos` (`CLLocationManager`).
+  - Tiga titik masuk (`androidApp/.../MainActivity.kt`, `desktopApp/.../main.kt`, `shared/src/iosMain/.../MainViewController.kt`) membuat kanal notifikasi `"status"` (`Status laporan`) di Android dan menyuntikkan `Pemberitahu` serta `PenyediaLokasi` ke `App(...)`.
+- **Bagian 3 — Deklarasi Izin, Kamera Foto Bukti (`ByteArray`), Penolakan Izin, dan `Buka Pengaturan`:**
+  - `androidApp/src/main/AndroidManifest.xml`: mendeklarasikan `CAMERA`, `POST_NOTIFICATIONS`, `ACCESS_COARSE_LOCATION`, dan `ACCESS_FINE_LOCATION`.
+  - `iosApp/iosApp/Info.plist`: menambahkan `NSCameraUsageDescription` dan `NSLocationWhenInUseUsageDescription`.
+  - `shared/src/commonMain/kotlin/org/example/project/platform/AmbilFoto.kt` beserta aktual per platform (`AmbilFoto.android.kt` memakai `TakePicturePreview` + kompresi JPEG `85` -> `ByteArray` dan `RequestPermission`, `AmbilFoto.jvm.kt` memakai `java.awt.FileDialog`, dan `AmbilFoto.ios.kt` memakai `UIImagePickerController`), serta `TombolFoto.kt` + `BukaPengaturan.kt` (`Settings.ACTION_APPLICATION_DETAILS_SETTINGS`) di `androidMain`.
+  - `shared/src/commonMain/kotlin/org/example/project/ui/FormLaporanUiState.kt`, `FormLaporanViewModel.kt`, & `FormLaporanScreen.kt`: menyimpan `foto: ByteArray?`, tombol `Ambil foto bukti` (menampilkan ukuran KB/B saat terlampir, penjelasan spesifik saat izin ditolak 1x, tombol `Buka Pengaturan` saat ditolak permanen 2x, dan form tetap bisa dikirim tanpa foto), serta tombol `Gedung terdekat` dan chip daftar gedung kampus.
+  - `shared/src/commonMain/kotlin/org/example/project/App.kt`: meminta izin `POST_NOTIFICATIONS` pada Android 13+ secara kontekstual **setelah** laporan pertama berhasil dikirim.
+
+### Pola Tiga Fitur Platform LaporKampus
+
+| Tahap / Target | Kamera (`Ambil foto bukti`) | Lokasi (`Gedung terdekat`) | Notifikasi (`Status laporan`) |
+| :--- | :--- | :--- | :--- |
+| **Diminta saat** | Mengetuk `Ambil foto bukti` | Mengetuk `Gedung terdekat` | Setelah laporan pertama dikirim |
+| **Kalau ditolak** | Penjelasan spesifik; form tetap terkirim tanpa foto; ditawarkan `Buka Pengaturan` setelah 2x penolakan | Penjelasan singkat; pilih gedung langsung dari daftar chip | Status tetap dapat dilihat di layar detail |
+| **Di desktop (`jvmMain`)** | Membuka `FileDialog` memilih berkas gambar | Kembalikan `null`; pilih gedung dari daftar chip | Mencetak `[Notifikasi] Laporan #...: ...` ke log konsol |
+| **Versi palsu untuk test** | `ByteArray` contoh langsung di `lampirkanFoto(...)` | `PenyediaLokasiPalsu` (koordinat tetap) | `PemberitahuPalsu` (`mutableListOf<String>()`) |
+
+### Pengujian Unit & Verifikasi Emulator/Desktop (`PlatformDanLokasiTest.kt` & `PlatformDanViewModelTest.kt`)
+
+- Menguji `gedungTerdekat` (3 gedung -> `GKU 2`, eksperimen gedung ke-4 `"Perpustakaan"` -> `"Perpustakaan"`, peta kosong -> `null`), `PemberitahuPalsu` (`mutableListOf<String>()`), `DetailViewModel.kabari`/`ubahStatus`, serta `FormLaporanViewModel.lampirkanFoto`/`isiGedungTerdekat` tanpa kamera/GPS asli.
+- Total unit test lulus setelah perubahan akhir: **`34` test JVM (`:shared:jvmTest`) dan `11` test host Android (`:shared:testAndroidHostTest`) lulus (`0` gagal, `0` dilewati)**.
+- Verifikasi langsung pada emulator `Pixel_API_36` (`androidApp`):
+  - Penolakan kamera **1x**: tampil `"Izin kamera ditolak. Foto membantu petugas melihat kerusakan, tetapi tanpa foto laporan tetap bisa dikirim."`.
+  - Penolakan kamera **2x** (`permission_deny_and_dont_ask_again_button`): tampil `"Izin kamera dimatikan..."` + tombol `Buka Pengaturan` yang membuka `com.android.settings/.spa.SpaActivity`.
+  - Izin kamera **diizinkan**: membuka `com.android.camera2`, menekan shutter -> `"Foto terlampir, 3 KB (3819 B)"`, kirim laporan `#4`, dialog `POST_NOTIFICATIONS` muncul lalu disetujui, menekan **Proses** memunculkan notifikasi Android pada channel `status`: `"Laporan #4: Ditangani Pak Joko"`.
+- Verifikasi pada Desktop JVM (`:desktopApp:run`): memilih chip gedung di form dan menekan **Proses** pada `#4` mencetak `[Notifikasi] Laporan #4: Ditangani Pak Joko` ke terminal.
+
+### Screenshot Aplikasi Pertemuan 8 (Android 3 Jalur Izin, Kamera, Notifikasi, & Desktop)
+
+| Form + Foto Bukti (`3 KB`) Android | Desktop Form (`Gedung terdekat` & Chip) |
+| :---: | :---: |
+| ![Android Form Foto P8](./screenshot_android_p8.png) | ![Desktop Form P8](./screenshot_desktop_p8.png) |
+
+| Izin Kamera Ditolak 1x (Penjelasan) | Izin Ditolak 2x (`Buka Pengaturan`) | Notifikasi Lokal Status (`Laporan #4`) |
+| :---: | :---: | :---: |
+| ![Izin Ditolak 1x P8](./screenshot_p8_izin_ditolak_sekali.png) | ![Izin Permanen P8](./screenshot_p8_izin_permanen.png) | ![Notifikasi P8](./screenshot_p8_notifikasi.png) |
