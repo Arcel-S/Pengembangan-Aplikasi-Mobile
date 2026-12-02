@@ -1,6 +1,7 @@
 package org.example.project.ui
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -46,5 +47,18 @@ fun KartuLaporan(
             }
             LabelStatus(laporan.status)
         }
+    }
+}
+
+/** Contoh pemakaian KartuLaporan dalam tiga cara: default, ringkas, dan trailing lambda onKlik. */
+@Composable
+fun ContohTigaCaraKartuLaporan(
+    laporan: Laporan,
+    onKlikKetiga: () -> Unit = {},
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        KartuLaporan(laporan)
+        KartuLaporan(laporan, ringkas = true)
+        KartuLaporan(laporan) { onKlikKetiga() }
     }
 }

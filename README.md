@@ -174,11 +174,22 @@ Dilanjutkan pada branch `Pertemuan_3` (bercabang dari `Pertemuan_2`) untuk memba
 - `ui/LabelStatus.kt` & `ui/FotoLaporan.kt`: `FotoAtauKosong`, `LabelStatus(status)` memakai *Pair* (`to`) + `RoundedCornerShape(50)`, `FotoLaporan` (`Box` + `Alignment.TopEnd` beserta opsi `badgeDiAtas` untuk menguji urutan anak `Box`), serta `DemoUrutanModifier` (`.padding(16.dp).background(...).clickable { ... }.padding(8.dp)`).
 
 ### Bagian 3 (`Pertemuan3: Bagian 3`) — `KartuLaporan`, Koleksi, `LazyColumn`, dan `Scaffold`
-- `ui/KartuLaporan.kt`: `Card` (`elevation = 2.dp`) yang mendukung parameter `ringkas`, `catatan`, dan lambda `onKlik` via `.clickable { onKlik() }`.
+- `ui/KartuLaporan.kt`: `Card` (`elevation = 2.dp`) yang mendukung parameter `ringkas`, `catatan`, dan lambda `onKlik` via `.clickable { onKlik() }`, beserta `ContohTigaCaraKartuLaporan` yang mendemonstrasikan 3 cara pemakaian (default, `ringkas = true`, dan *trailing lambda* `onKlik`).
 - `ui/DaftarLaporan.kt`: `DaftarLaporan` berbasis `LazyColumn` (`contentPadding = PaddingValues(16.dp)`, `Arrangement.spacedBy(12.dp)`, `items(..., key = { it.id })`), helper `laporanBelumSelesaiTerbaru()` (`filter` + `sortedByDescending`), dan fungsi `ulangi(kali, aksi: (Int) -> Unit)`.
 - `ui/LayarUtama.kt` & `App.kt`: layar utama memakai `Scaffold`, `FloatingActionButton` tambah laporan, filter laporan aktif (`Aktif` / `Semua`), serta ringkasan kartu yang diklik.
 - `shared/src/commonTest/kotlin/org/example/project/KoleksiLaporanTest.kt`: unit test untuk `laporanBelumSelesaiTerbaru`, `buatLaporanBanyak(200)`, `groupBy`, `count`, `take`, dan `ulangi`.
+- **Perbandingan 200 laporan (`LayarDaftar` `Column + forEach` vs `DaftarLaporan` `LazyColumn`):** pengujian render awal `buatLaporanBanyak(200)` pada viewport `800x560` menghasilkan `285.13 ms`, `178.27 ms`, `138.89 ms` (**rata-rata `200.8 ms`**) untuk `Column + forEach` versus `60.59 ms`, `62.31 ms`, `61.62 ms` (**rata-rata `61.5 ms`**) untuk `LazyColumn`, karena `LazyColumn` hanya me-render item yang tampil di layar dan langsung mendukung scroll.
 
-### Screenshot `LayarUtama` Desktop (Pertemuan 3)
+### Screenshot Aplikasi Pertemuan 3 (Desktop JVM & Android Emulator)
 
-![Screenshot Desktop Pertemuan 3](./screenshot_desktop_p3.png)
+| Desktop (JVM) | Android (`Pixel_API_36` Emulator) |
+| :---: | :---: |
+| ![Screenshot Desktop Pertemuan 3](./screenshot_desktop_p3.png) | ![Screenshot Android Pertemuan 3](./screenshot_android_p3.png) |
+
+### Eksperimen Layout `Arrangement`, `Box`, `Modifier`, dan 3 Cara `KartuLaporan`
+
+| `Arrangement.spacedBy(12.dp)` | `Arrangement.SpaceBetween` | `Arrangement.Center` |
+| :---: | :---: | :---: |
+| ![spacedBy](./screenshot_p3_spaced_by.png) | ![SpaceBetween](./screenshot_p3_space_between.png) | ![Center](./screenshot_p3_center.png) |
+
+![Eksperimen Bagian 1-3](./screenshot_p3_eksperimen.png)

@@ -2,7 +2,7 @@ package org.example.project.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -19,7 +19,7 @@ fun LayarDaftar(
     semua: List<Laporan>,
     verticalArrangement: Arrangement.Vertical = Arrangement.spacedBy(12.dp),
     horizontalAlignment: Alignment.Horizontal = Alignment.Start,
-    modifier: Modifier = Modifier.fillMaxWidth().padding(16.dp),
+    modifier: Modifier = Modifier.fillMaxSize().padding(16.dp),
 ) {
     Column(
         modifier = modifier,
