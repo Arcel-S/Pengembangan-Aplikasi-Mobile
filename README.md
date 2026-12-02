@@ -151,3 +151,34 @@ Berurutan (1000 & 1500): 2501 ms
 - **Eksperimen Penukaran `.map` dan `.filter` (Tugas Bagian 3 No. 2):**
   - Saat menulis `pantauStatus(7).map { it.label() }.filter { it !is StatusLaporan.Baru }`, kompilasi `:shared:compileTestKotlinJvm` gagal dengan error `IMPOSSIBLE_IS_CHECK_ERROR: Check for instance is always 'true'.`
   - **Penyebab:** `.map { it.label() }` mengubah aliran dari `Flow<StatusLaporan>` menjadi `Flow<String>`, sehingga operator `.filter` berikutnya menerima `String` yang tidak pernah bisa bertipe `StatusLaporan.Baru` (pengecekan `!is` selalu bernilai `true`). Solusinya adalah memfilter sebelum `.map` atau memfilter string hasil `.map` (`.filter { it != "Menunggu petugas" }`).
+
+---
+
+## 9. Pertemuan 3 — Dasar Compose Multiplatform (`Pertemuan_3`)
+
+Dilanjutkan pada branch `Pertemuan_3` (bercabang dari `Pertemuan_2`) untuk membangun antarmuka **LaporKampus** di `shared/src/commonMain/kotlin/org/example/project/ui/`.
+
+### Bagian 1 (`Pertemuan3: Bagian 1`) — `@Composable`, Teks, Tombol, dan Ikon
+- Menambahkan `org.jetbrains.compose.material:material-icons-core` (`1.7.3`) ke `gradle/libs.versions.toml` dan `shared/build.gradle.kts` agar `Icons.Default.*` tersedia di `commonMain`.
+- `ui/Sapaan.kt`: menambahkan `SapaanPelapor(nama)` (`24.sp`) dan `TombolAksi` (`Button`, `OutlinedButton`, `TextButton`, `Text` dengan `maxLines = 1` & `TextOverflow.Ellipsis`, `Icon(Icons.Default.Warning, ...)`, serta `painterResource(Res.drawable.compose_multiplatform)`).
+- **Eksperimen panggilan `@Composable` dari fungsi biasa (Tugas Bagian 1 No. 2):** saat memanggil `SapaanPelapor("Budi")` di dalam `fun panggilTanpaComposable()`, `:shared:compileKotlinJvm` gagal dengan error:
+  ```text
+  Functions which invoke @Composable functions must be marked with the @Composable annotation
+  @Composable invocations can only happen from the context of a @Composable function
+  ```
+
+### Bagian 2 (`Pertemuan3: Bagian 2`) — `Column`, `Row`, `Box`, dan Urutan `Modifier`
+- `data/LaporanContoh.kt`: menambahkan `contohTigaLaporan` dan helper `buatLaporanBanyak(jumlah = 200)`.
+- `ui/LayarDaftar.kt`: `LayarDaftar` berbasis `Column` (`Arrangement.spacedBy(12.dp)` default, mendukung pengujian `SpaceBetween` dan `Center`).
+- `ui/BarisLokasi.kt`: `BarisLokasi` berbasis `Row` dengan `Alignment.CenterVertically`, ikon pin, dan parameter bobot `weight` (default `1f` pada `lokasi`, mendukung uji rasio `2f` vs `1f`).
+- `ui/LabelStatus.kt` & `ui/FotoLaporan.kt`: `FotoAtauKosong`, `LabelStatus(status)` memakai *Pair* (`to`) + `RoundedCornerShape(50)`, `FotoLaporan` (`Box` + `Alignment.TopEnd` beserta opsi `badgeDiAtas` untuk menguji urutan anak `Box`), serta `DemoUrutanModifier` (`.padding(16.dp).background(...).clickable { ... }.padding(8.dp)`).
+
+### Bagian 3 (`Pertemuan3: Bagian 3`) — `KartuLaporan`, Koleksi, `LazyColumn`, dan `Scaffold`
+- `ui/KartuLaporan.kt`: `Card` (`elevation = 2.dp`) yang mendukung parameter `ringkas`, `catatan`, dan lambda `onKlik` via `.clickable { onKlik() }`.
+- `ui/DaftarLaporan.kt`: `DaftarLaporan` berbasis `LazyColumn` (`contentPadding = PaddingValues(16.dp)`, `Arrangement.spacedBy(12.dp)`, `items(..., key = { it.id })`), helper `laporanBelumSelesaiTerbaru()` (`filter` + `sortedByDescending`), dan fungsi `ulangi(kali, aksi: (Int) -> Unit)`.
+- `ui/LayarUtama.kt` & `App.kt`: layar utama memakai `Scaffold`, `FloatingActionButton` tambah laporan, filter laporan aktif (`Aktif` / `Semua`), serta ringkasan kartu yang diklik.
+- `shared/src/commonTest/kotlin/org/example/project/KoleksiLaporanTest.kt`: unit test untuk `laporanBelumSelesaiTerbaru`, `buatLaporanBanyak(200)`, `groupBy`, `count`, `take`, dan `ulangi`.
+
+### Screenshot `LayarUtama` Desktop (Pertemuan 3)
+
+![Screenshot Desktop Pertemuan 3](./screenshot_desktop_p3.png)
