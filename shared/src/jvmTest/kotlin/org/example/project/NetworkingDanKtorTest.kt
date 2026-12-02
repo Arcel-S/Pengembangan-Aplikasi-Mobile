@@ -1,5 +1,6 @@
 package org.example.project
 
+import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import com.sun.net.httpserver.HttpServer
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.HttpRequestTimeoutException
@@ -8,11 +9,12 @@ import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
-import kotlin.test.assertIs
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
@@ -20,13 +22,14 @@ import org.example.project.data.LaporanApi
 import org.example.project.data.LaporanDto
 import org.example.project.data.Sumber
 import org.example.project.data.SumberLaporanJaringan
+import org.example.project.data.SumberLaporanOffline
 import org.example.project.data.artiStatus
 import org.example.project.data.buatClient
 import org.example.project.data.keLaporan
 import org.example.project.data.pesanUntuk
+import org.example.project.db.LaporKampusDb
 import org.example.project.model.Laporan
 import org.example.project.model.StatusLaporan
-import org.example.project.ui.DaftarUiState
 import org.example.project.ui.DaftarViewModel
 import org.example.project.ui.FormLaporanViewModel
 
@@ -104,35 +107,41 @@ class NetworkingDanKtorTest {
         }
         server.start()
         val client: HttpClient = buatClient()
+        val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+        LaporKampusDb.Schema.create(driver)
         try {
             val baseUrl = "http://127.0.0.1:${server.address.port}"
-            val sumber = SumberLaporanJaringan(LaporanApi(client, baseUrl))
+            val api = LaporanApi(client, baseUrl)
+            val sumberJaringan = SumberLaporanJaringan(api)
+            val sumberOffline = SumberLaporanOffline(LaporKampusDb(driver), api)
 
-            // 1. Server balas 500 -> DaftarViewModel berakhir di Gagal lalu pulih dengan muat() ("Coba lagi").
-            val listVm = DaftarViewModel(sumber)
+            // 1. Server balas 500 -> DaftarViewModel tetap membaca DB dan menaikkan banner offline.
+            val listVm = DaftarViewModel(sumberOffline)
+            val collectJob = launch { listVm.laporan.collect { } }
             repeat(40) {
-                if (listVm.uiState.value is DaftarUiState.Gagal) return@repeat
+                if (listVm.pesan.value != null) return@repeat
                 delay(25)
             }
-            val gagal = assertIs<DaftarUiState.Gagal>(listVm.uiState.value)
-            assertEquals("Server sedang bermasalah. Coba lagi nanti.", gagal.pesan)
+            assertEquals("Offline. Menampilkan data terakhir.", listVm.pesan.value)
+            assertEquals(emptyList(), listVm.laporan.value)
 
-            // 2. Pulih -> Berhasil memuat 1 laporan dari REST API.
+            // 2. Pulih -> segarkan() menulis 1 laporan ke SQLite dan membersihkan pesan error.
             modeServer.set(true)
-            listVm.muat()
+            listVm.segarkan()
             repeat(40) {
-                if (listVm.uiState.value is DaftarUiState.Berhasil) return@repeat
+                if (listVm.pesan.value == null && listVm.laporan.value.isNotEmpty()) return@repeat
                 delay(25)
             }
-            val berhasil = assertIs<DaftarUiState.Berhasil>(listVm.uiState.value)
-            assertEquals(listOf("Proyektor mati"), berhasil.laporan.map { it.judul })
+            assertNull(listVm.pesan.value)
+            assertEquals(listOf("Proyektor mati"), listVm.laporan.value.map { it.judul })
+            collectJob.cancel()
 
             // 3. 404 diterjemahkan oleh pesanUntuk menjadi "Laporan tidak ditemukan."
-            val err404 = assertFailsWith<Exception> { sumber.ambil(999) }
+            val err404 = assertFailsWith<Exception> { sumberJaringan.ambil(999) }
             assertEquals("Laporan tidak ditemukan.", pesanUntuk(err404))
 
             // 4. Kirim form melalui SumberLaporanJaringan -> pesan tepat "Laporan terkirim" dan id dari server.
-            val formVm = FormLaporanViewModel(sumber)
+            val formVm = FormLaporanViewModel(sumberJaringan)
             formVm.ubahJudul("AC Bocor")
             formVm.ubahLokasi("Lab. IOT")
             formVm.kirim()
@@ -143,14 +152,41 @@ class NetworkingDanKtorTest {
             assertEquals("Laporan terkirim", formVm.uiState.value.pesan)
             assertEquals(2, formVm.uiState.value.idTerkirim)
         } finally {
+            driver.close()
             client.close()
             server.stop(0)
         }
     }
 
     @Test
-    fun daftarViewModelMenampilkanKosongDanFormMenahanInputSaatGagal(): Unit = runBlocking {
-        val sumberKosongDanGagalKirim = object : Sumber<Laporan> {
+    fun daftarViewModelKosongSaatServerKosongDanFormMenahanInputSaatGagal(): Unit = runBlocking {
+        val serverKosong = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        serverKosong.createContext("/laporan") { ex ->
+            val body = "[]".toByteArray()
+            ex.responseHeaders.add("Content-Type", "application/json")
+            ex.sendResponseHeaders(200, body.size.toLong())
+            ex.responseBody.use { it.write(body) }
+        }
+        serverKosong.start()
+        val client = buatClient()
+        val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+        LaporKampusDb.Schema.create(driver)
+        try {
+            val api = LaporanApi(client, "http://127.0.0.1:${serverKosong.address.port}")
+            val vmDaftar = DaftarViewModel(SumberLaporanOffline(LaporKampusDb(driver), api))
+            repeat(40) {
+                if (!vmDaftar.menyegarkan.value && vmDaftar.pesan.value == null) return@repeat
+                delay(25)
+            }
+            assertEquals(emptyList(), vmDaftar.laporan.value)
+            assertNull(vmDaftar.pesan.value)
+        } finally {
+            driver.close()
+            client.close()
+            serverKosong.stop(0)
+        }
+
+        val sumberGagalKirim = object : Sumber<Laporan> {
             override suspend fun semua(): List<Laporan> = emptyList()
             override suspend fun ambil(id: Int): Laporan = error("tidak ada")
             override fun pantau(id: Int): Flow<Laporan> = flow {}
@@ -158,14 +194,7 @@ class NetworkingDanKtorTest {
                 throw HttpRequestTimeoutException("http://127.0.0.1/laporan", 10_000L)
         }
 
-        val vmDaftar = DaftarViewModel(sumberKosongDanGagalKirim)
-        repeat(40) {
-            if (vmDaftar.uiState.value is DaftarUiState.Kosong) return@repeat
-            delay(25)
-        }
-        assertIs<DaftarUiState.Kosong>(vmDaftar.uiState.value)
-
-        val vmForm = FormLaporanViewModel(sumberKosongDanGagalKirim)
+        val vmForm = FormLaporanViewModel(sumberGagalKirim)
         vmForm.ubahJudul("Lampu Lab Padam")
         vmForm.ubahLokasi("Lab. IOT")
         vmForm.kirim()

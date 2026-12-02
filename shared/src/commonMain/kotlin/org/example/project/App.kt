@@ -17,7 +17,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.compose.NavHost
@@ -26,11 +25,12 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import org.example.project.data.BASE_URL
+import org.example.project.data.contohTigaLaporan
 import org.example.project.data.LaporanApi
-import org.example.project.data.Sumber
-import org.example.project.data.SumberLaporanJaringan
+import org.example.project.data.SumberLaporanOffline
 import org.example.project.data.buatClient
-import org.example.project.model.Laporan
+import org.example.project.db.DriverFactory
+import org.example.project.db.LaporKampusDb
 import org.example.project.nav.RuteAsisten
 import org.example.project.nav.RuteBeranda
 import org.example.project.nav.RuteDetail
@@ -39,7 +39,6 @@ import org.example.project.nav.RuteProfil
 import org.example.project.nav.TAB
 import org.example.project.nav.pindahTab
 import org.example.project.ui.DaftarScreen
-import org.example.project.ui.DaftarUiState
 import org.example.project.ui.DaftarViewModel
 import org.example.project.ui.DetailViewModel
 import org.example.project.ui.FormLaporanScreen
@@ -47,19 +46,32 @@ import org.example.project.ui.FormLaporanViewModel
 import org.example.project.ui.LayarAsisten
 import org.example.project.ui.LayarDetail
 import org.example.project.ui.LayarProfil
+import org.example.project.ui.LayarUtama
 
-/** Entry point UI LaporKampus — Pertemuan 6 (Repository REST API Ktor + Tiga Keadaan Layar). */
+/** Entry point UI LaporKampus — Pertemuan 7 (SQLDelight + Offline-first + Draf Form). */
 @Composable
-@Preview
-fun App(baseUrl: String = BASE_URL) = LaporKampusApp(baseUrl)
+fun App(
+    driverFactory: DriverFactory,
+    baseUrl: String = BASE_URL,
+) = LaporKampusApp(driverFactory = driverFactory, baseUrl = baseUrl)
 
 @Composable
-fun LaporKampusApp(baseUrl: String = BASE_URL) = MaterialTheme {
-    val sumberJaringan = remember(baseUrl) { SumberLaporanJaringan(LaporanApi(buatClient(), baseUrl)) }
-    val sumber: Sumber<Laporan> = sumberJaringan
+fun LaporKampusPreview() = MaterialTheme {
+    LayarUtama(semua = contohTigaLaporan, bukaDetail = {}, bukaForm = {})
+}
+
+@Composable
+fun LaporKampusApp(
+    driverFactory: DriverFactory,
+    baseUrl: String = BASE_URL,
+) = MaterialTheme {
+    val db = remember(driverFactory) { LaporKampusDb(driverFactory.createDriver()) }
+    val sumberOffline = remember(db, baseUrl) {
+        SumberLaporanOffline(db, LaporanApi(buatClient(), baseUrl))
+    }
     val nav = rememberNavController()
     var perluSegarkanDaftar by remember { mutableStateOf(0) }
-    var daftarTerkini by remember { mutableStateOf<List<Laporan>>(emptyList()) }
+    val daftarTerkini by sumberOffline.pantauSemua().collectAsState(initial = emptyList())
 
     Surface(modifier = Modifier.fillMaxSize()) {
         Scaffold(
@@ -83,19 +95,11 @@ fun LaporKampusApp(baseUrl: String = BASE_URL) = MaterialTheme {
                 modifier = Modifier.fillMaxSize().padding(padding),
             ) {
                 composable<RuteBeranda> {
-                    val vm = viewModel { DaftarViewModel(sumber) }
-                    val state by vm.uiState.collectAsState()
-                    LaunchedEffect(state) {
-                        if (state is DaftarUiState.Berhasil) {
-                            daftarTerkini = (state as DaftarUiState.Berhasil).laporan
-                        } else if (state is DaftarUiState.Kosong) {
-                            daftarTerkini = emptyList()
-                        }
-                    }
+                    val vm = viewModel { DaftarViewModel(sumberOffline) }
                     LaunchedEffect(perluSegarkanDaftar) {
                         if (perluSegarkanDaftar > 0) {
                             perluSegarkanDaftar = 0
-                            vm.muat()
+                            vm.segarkan()
                         }
                     }
                     DaftarScreen(
@@ -109,10 +113,9 @@ fun LaporKampusApp(baseUrl: String = BASE_URL) = MaterialTheme {
                     val vm = viewModel(key = "detail_$id") {
                         DetailViewModel(
                             id = id,
-                            sumber = sumber,
+                            sumber = sumberOffline,
                             onSimpanStatus = { laporanId, statusBaru ->
-                                sumberJaringan.ubahStatus(laporanId, statusBaru)
-                                perluSegarkanDaftar++
+                                sumberOffline.ubahStatus(laporanId, statusBaru)
                             },
                         )
                     }
@@ -124,7 +127,7 @@ fun LaporKampusApp(baseUrl: String = BASE_URL) = MaterialTheme {
                     )
                 }
                 composable<RuteForm> {
-                    val vm = viewModel { FormLaporanViewModel(sumber) }
+                    val vm = viewModel { FormLaporanViewModel(sumberOffline) }
                     FormLaporanScreen(
                         selesai = { idBaru ->
                             perluSegarkanDaftar++

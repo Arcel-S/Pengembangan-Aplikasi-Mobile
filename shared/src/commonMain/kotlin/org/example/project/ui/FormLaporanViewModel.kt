@@ -3,33 +3,72 @@ package org.example.project.ui
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.example.project.data.Sumber
+import org.example.project.data.SumberLaporanOffline
 import org.example.project.data.SumberLaporanPalsu
 import org.example.project.data.pesanUntuk
 import org.example.project.model.Laporan
 
-/** ViewModel pengelola state form laporan yang mengirim laporan melalui [Sumber]. */
+/**
+ * ViewModel pengelola state form laporan:
+ * - Mengirim laporan melalui [Sumber].
+ * - Bila [sumber] adalah [SumberLaporanOffline], otomatis memulihkan & menyimpan draf dengan `debounce(500)`.
+ */
+@OptIn(FlowPreview::class)
 class FormLaporanViewModel(
     private val sumber: Sumber<Laporan> = SumberLaporanPalsu(jedaSimulasiMs = 0L),
 ) : ViewModel() {
+    private val sumberOffline = sumber as? SumberLaporanOffline
     private val _uiState = MutableStateFlow(FormLaporanUiState())
     val uiState: StateFlow<FormLaporanUiState> = _uiState.asStateFlow()
+    private var sudahDiubah = false
+
+    init {
+        sumberOffline?.ambilDraf()?.let { draf ->
+            if (draf.judul.isNotBlank() || draf.lokasi.isNotBlank() || draf.deskripsi.isNotBlank()) {
+                _uiState.update {
+                    it.copy(
+                        judul = draf.judul,
+                        lokasi = draf.lokasi,
+                        deskripsi = draf.deskripsi,
+                    )
+                }
+            }
+        }
+        if (sumberOffline != null) {
+            viewModelScope.launch {
+                _uiState.debounce(500).collect { s ->
+                    if (!sudahDiubah || s.pesan == "Laporan terkirim" || s.sedangMengirim) return@collect
+                    if (s.judul.isBlank() && s.lokasi.isBlank() && s.deskripsi.isBlank()) {
+                        sumberOffline.hapusDraf()
+                    } else {
+                        sumberOffline.simpanDraf(s.judul, s.lokasi, s.deskripsi)
+                    }
+                }
+            }
+        }
+    }
 
     fun ubahJudul(teks: String) {
+        sudahDiubah = true
         _uiState.update { it.copy(judul = teks.take(40), pesan = null) }
     }
 
     fun ubahLokasi(teks: String) {
+        sudahDiubah = true
         _uiState.update { it.copy(lokasi = teks, pesan = null) }
     }
 
     fun ubahDeskripsi(teks: String) {
+        sudahDiubah = true
         _uiState.update { it.copy(deskripsi = teks, pesan = null) }
     }
 
@@ -38,6 +77,8 @@ class FormLaporanViewModel(
     }
 
     fun kosongkan() {
+        sudahDiubah = false
+        sumberOffline?.hapusDraf()
         _uiState.value = FormLaporanUiState()
     }
 
@@ -49,6 +90,8 @@ class FormLaporanViewModel(
             if (jedaSimulasiMs > 0) delay(jedaSimulasiMs)
             _uiState.value = try {
                 val tersimpan = sumber.kirim(s.keLaporan())
+                sudahDiubah = false
+                sumberOffline?.hapusDraf()
                 FormLaporanUiState(
                     pesan = "Laporan terkirim",
                     idTerkirim = tersimpan.id,
@@ -56,7 +99,7 @@ class FormLaporanViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                // Isi form tetap dipertahankan jika gagal agar pengguna bisa menekan Kirim ulang.
+                // Isi form dan draf lokal tetap dipertahankan bila gagal agar pengguna bisa mengirim ulang.
                 s.copy(sedangMengirim = false, pesan = pesanUntuk(e))
             }
         }
