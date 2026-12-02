@@ -10,6 +10,7 @@ fun main() = application {
     val driverFactory = DriverFactory()
     val pemberitahu = PemberitahuDesktop()
     val penyediaLokasi = PenyediaLokasiDesktop()
+    val kunciGemini = System.getenv("GEMINI_API_KEY").orEmpty()
     Window(
         onCloseRequest = ::exitApplication,
         title = "LaporKampus",
@@ -19,6 +20,7 @@ fun main() = application {
             pemberitahu = pemberitahu,
             penyediaLokasi = penyediaLokasi,
             baseUrl = "http://127.0.0.1:18080",
+            geminiApiKey = kunciGemini,
         )
     }
 }

@@ -27,7 +27,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlin.math.max
-import org.example.project.domain.GEDUNG_KAMPUS
+import org.example.project.ai.GEDUNG
+import org.example.project.ai.KATEGORI
+import org.example.project.ai.URGENSI
 import org.example.project.platform.rememberAksiFotoBukti
 
 /** Layar form laporan berbasis MVVM; hanya menutup/berpindah saat [FormLaporanUiState.pesan] == "Laporan terkirim". */
@@ -79,11 +81,37 @@ fun FormLaporanScreen(
             ) {
                 Text("Gedung terdekat")
             }
-            GEDUNG_KAMPUS.keys.forEach { namaGedung ->
+            GEDUNG.filter { it != "Tidak disebut" }.forEach { namaGedung ->
                 FilterChip(
                     selected = state.lokasi == namaGedung,
                     onClick = { vm.ubahLokasi(namaGedung) },
                     label = { Text(namaGedung) },
+                )
+            }
+        }
+        Text("Kategori", style = MaterialTheme.typography.labelLarge)
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            KATEGORI.forEach { kategori ->
+                FilterChip(
+                    selected = state.kategori == kategori,
+                    onClick = { vm.ubahKategori(kategori) },
+                    label = { Text(kategori) },
+                )
+            }
+        }
+        Text("Urgensi", style = MaterialTheme.typography.labelLarge)
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            URGENSI.forEach { urgensi ->
+                FilterChip(
+                    selected = state.urgensi == urgensi,
+                    onClick = { vm.ubahUrgensi(urgensi) },
+                    label = { Text(urgensi) },
                 )
             }
         }

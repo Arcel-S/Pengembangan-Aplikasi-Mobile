@@ -24,6 +24,9 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import org.example.project.ai.AsistenLaporan
+import org.example.project.ai.SaranLaporan
+import org.example.project.ai.buatAsisten
 import org.example.project.data.BASE_URL
 import org.example.project.data.contohTigaLaporan
 import org.example.project.data.LaporanApi
@@ -52,18 +55,21 @@ import org.example.project.ui.LayarDetail
 import org.example.project.ui.LayarProfil
 import org.example.project.ui.LayarUtama
 
-/** Entry point UI LaporKampus — Pertemuan 8 (Fitur Khusus Platform + Izin + Callback). */
+/** Entry point UI LaporKampus — Pertemuan 9 (Integrasi AI Gemini, Saran Terstruktur, & Form Koreksi). */
 @Composable
 fun App(
     driverFactory: DriverFactory,
     pemberitahu: Pemberitahu? = null,
     penyediaLokasi: PenyediaLokasi = PenyediaLokasiPalsu(null),
     baseUrl: String = BASE_URL,
+    geminiApiKey: String = "",
+    asisten: AsistenLaporan = remember(geminiApiKey) { buatAsisten(geminiApiKey) },
 ) = LaporKampusApp(
     driverFactory = driverFactory,
     pemberitahu = pemberitahu,
     penyediaLokasi = penyediaLokasi,
     baseUrl = baseUrl,
+    asisten = asisten,
 )
 
 @Composable
@@ -77,6 +83,7 @@ fun LaporKampusApp(
     pemberitahu: Pemberitahu? = null,
     penyediaLokasi: PenyediaLokasi = PenyediaLokasiPalsu(null),
     baseUrl: String = BASE_URL,
+    asisten: AsistenLaporan = remember { buatAsisten("") },
 ) = MaterialTheme {
     val db = remember(driverFactory) { LaporKampusDb(driverFactory.createDriver()) }
     val sumberOffline = remember(db, baseUrl) {
@@ -85,6 +92,7 @@ fun LaporKampusApp(
     val nav = rememberNavController()
     var perluSegarkanDaftar by remember { mutableStateOf(0) }
     var sudahMintaIzinNotifikasi by remember { mutableStateOf(false) }
+    var saranPendingForm by remember { mutableStateOf<Pair<SaranLaporan?, String>?>(null) }
     val mintaIzinNotifikasi = rememberMintaIzinNotifikasi()
     val daftarTerkini by sumberOffline.pantauSemua().collectAsState(initial = emptyList())
 
@@ -144,6 +152,12 @@ fun LaporKampusApp(
                 }
                 composable<RuteForm> {
                     val vm = viewModel { FormLaporanViewModel(sumberOffline, penyediaLokasi) }
+                    LaunchedEffect(saranPendingForm) {
+                        saranPendingForm?.let { (saran, deskripsi) ->
+                            vm.terapkanSaran(saran, deskripsi)
+                            saranPendingForm = null
+                        }
+                    }
                     FormLaporanScreen(
                         selesai = { idBaru ->
                             perluSegarkanDaftar++
@@ -166,7 +180,17 @@ fun LaporKampusApp(
                     )
                 }
                 composable<RuteAsisten> {
-                    LayarAsisten()
+                    LayarAsisten(
+                        asisten = asisten,
+                        onPakai = { saran, deskripsi ->
+                            saranPendingForm = saran to deskripsi
+                            nav.navigate(RuteForm)
+                        },
+                        onIsiManual = { deskripsi ->
+                            saranPendingForm = null to deskripsi
+                            nav.navigate(RuteForm)
+                        },
+                    )
                 }
                 composable<RuteProfil> {
                     LayarProfil(daftar = daftarTerkini)

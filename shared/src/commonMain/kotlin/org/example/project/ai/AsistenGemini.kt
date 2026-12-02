@@ -9,12 +9,18 @@ import io.ktor.http.ContentType
 import io.ktor.http.contentType
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.Json
+import org.example.project.data.buatClient
 
 const val GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/models"
 
 /** Model Gemini aktif sesuai ai.google.dev/gemini-api/docs/models (Desember 2026). */
 const val GEMINI_MODEL = "gemini-3.8-flash"
 const val URL_GEMINI = "$GEMINI_BASE_URL/$GEMINI_MODEL:generateContent"
+
+/** Mengembalikan [AsistenGemini] bila kunci API terisi, atau [AsistenPalsu] untuk pengembangan/uji tanpa kuota. */
+fun buatAsisten(kunci: String): AsistenLaporan =
+    if (kunci.isNotBlank()) AsistenGemini(buatClient(timeoutMs = 15_000), kunci)
+    else AsistenPalsu()
 
 /** Implementasi [AsistenLaporan] menggunakan Gemini REST API dengan keluaran JSON terstruktur. */
 class AsistenGemini(

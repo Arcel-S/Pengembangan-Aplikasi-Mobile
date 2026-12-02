@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import org.example.project.ai.SaranLaporan
 import org.example.project.data.Sumber
 import org.example.project.data.SumberLaporanOffline
 import org.example.project.data.SumberLaporanPalsu
@@ -71,6 +72,29 @@ class FormLaporanViewModel(
     fun ubahLokasi(teks: String) {
         sudahDiubah = true
         _uiState.update { it.copy(lokasi = teks, pesan = null) }
+    }
+
+    fun ubahKategori(teks: String) {
+        sudahDiubah = true
+        _uiState.update { it.copy(kategori = teks, pesan = null) }
+    }
+
+    fun ubahUrgensi(teks: String) {
+        sudahDiubah = true
+        _uiState.update { it.copy(urgensi = teks, pesan = null) }
+    }
+
+    fun terapkanSaran(saran: SaranLaporan?, deskripsiAwal: String = "") {
+        sudahDiubah = true
+        _uiState.update { state ->
+            state.copy(
+                lokasi = saran?.gedung?.takeIf { it.isNotBlank() && it != "Tidak disebut" } ?: state.lokasi,
+                kategori = saran?.kategori?.takeIf { it.isNotBlank() } ?: state.kategori,
+                urgensi = saran?.urgensi?.takeIf { it.isNotBlank() } ?: state.urgensi,
+                deskripsi = deskripsiAwal.ifBlank { state.deskripsi },
+                pesan = null,
+            )
+        }
     }
 
     fun ubahDeskripsi(teks: String) {

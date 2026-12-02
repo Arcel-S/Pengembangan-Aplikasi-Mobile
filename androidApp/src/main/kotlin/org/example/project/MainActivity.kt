@@ -25,6 +25,7 @@ class MainActivity : ComponentActivity() {
                 driverFactory = driverFactory,
                 pemberitahu = pemberitahu,
                 penyediaLokasi = penyediaLokasi,
+                geminiApiKey = BuildConfig.GEMINI_API_KEY,
             )
         }
     }

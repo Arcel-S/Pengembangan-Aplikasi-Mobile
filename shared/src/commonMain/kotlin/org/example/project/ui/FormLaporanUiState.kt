@@ -2,10 +2,12 @@ package org.example.project.ui
 
 import org.example.project.model.Laporan
 
-/** State immutable untuk form pengiriman laporan LaporKampus (Bagian 3 Langkah 8). */
+/** State immutable untuk form pengiriman laporan LaporKampus (diperluas Kategori & Urgensi di Modul 9). */
 data class FormLaporanUiState(
     val judul: String = "",
     val lokasi: String = "",
+    val kategori: String = "",
+    val urgensi: String = "",
     val deskripsi: String = "",
     val prioritas: Int = 3,
     val foto: ByteArray? = null,
@@ -32,6 +34,8 @@ data class FormLaporanUiState(
         if (other !is FormLaporanUiState) return false
         return judul == other.judul &&
             lokasi == other.lokasi &&
+            kategori == other.kategori &&
+            urgensi == other.urgensi &&
             deskripsi == other.deskripsi &&
             prioritas == other.prioritas &&
             ((foto == null && other.foto == null) || (foto != null && other.foto != null && foto.contentEquals(other.foto))) &&
@@ -43,6 +47,8 @@ data class FormLaporanUiState(
     override fun hashCode(): Int {
         var result = judul.hashCode()
         result = 31 * result + lokasi.hashCode()
+        result = 31 * result + kategori.hashCode()
+        result = 31 * result + urgensi.hashCode()
         result = 31 * result + deskripsi.hashCode()
         result = 31 * result + prioritas
         result = 31 * result + (foto?.contentHashCode() ?: 0)
