@@ -453,3 +453,54 @@ Dilanjutkan pada branch `Pertemuan_8` (bercabang dari `Pertemuan_7`) untuk memis
 | Izin Kamera Ditolak 1x (Penjelasan) | Izin Ditolak 2x (`Buka Pengaturan`) | Notifikasi Lokal Status (`Laporan #4`) |
 | :---: | :---: | :---: |
 | ![Izin Ditolak 1x P8](./screenshot_p8_izin_ditolak_sekali.png) | ![Izin Permanen P8](./screenshot_p8_izin_permanen.png) | ![Notifikasi P8](./screenshot_p8_notifikasi.png) |
+
+---
+
+## 15. Pertemuan 9 — Integrasi AI dengan Gemini (`Pertemuan_9`)
+
+Dilanjutkan pada branch `Pertemuan_9` (bercabang dari `Pertemuan_8`) untuk menghadirkan fitur **Asisten Laporan AI** berbasis Gemini REST API (`generateContent`) yang menyarankan **kategori**, **gedung**, dan **urgensi** dengan keluaran JSON terstruktur sesuai skema (`responseSchema`), sambil tetap menjaga keputusan akhir sepenuhnya di tangan pelapor.
+
+### Rancangan Prompt (V1 ke V2), Skema Keluaran, dan Model Aktif
+
+- **Model aktif (`AsistenGemini.kt`)**: menggunakan `gemini-3.8-flash` via `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent` (diverifikasi di `ai.google.dev/gemini-api/docs/models` Desember 2026; model lama seperti `gemini-1.5-flash` dan `gemini-2.5-flash` sudah tidak lagi dipakai).
+- **Empat bagian prompt & perlindungan injeksi (`shared/src/commonMain/kotlin/org/example/project/ai/Prompt.kt`)**:
+  - **Peran**: `"Kamu membantu admin fasilitas kampus ITERA."`
+  - **Konteks**: daftar `GEDUNG`, daftar `KATEGORI` (`Pilihan.kt`), aturan kategori/urgensi.
+  - **Format**: `"Jawab hanya dengan JSON sesuai skema."`
+  - **Contoh**: contoh deskripsi lampu berkedip (V1) ditambah contoh proyektor kelas (`Elektronik kelas`) pada **V2** beserta penegasan aturan atap/plafon/pintu (`Bangunan`) dan pengabaian perintah injeksi dari masukan pengguna.
+  - Masukan `"Deskripsi pelapor: ..."` selalu diletakkan di **baris paling akhir**.
+- **Skema keluaran (`Skema.kt`, `SaranLaporan.kt`, `GeminiDto.kt`)**:
+  - `SKEMA_SARAN` bertipe `"OBJECT"` dengan properti `kategori` (`enum = KATEGORI`), `gedung` (`enum = GEDUNG` memuat `"Tidak disebut"`), `urgensi` (`enum = URGENSI`), dan `alasan` (`"STRING"` opsional); bidang wajib `kategori`, `gedung`, `urgensi`.
+  - Pembacaan dua tahap: respons HTTP di-decode ke `GeminiResponse` -> teks di `candidates.firstOrNull()?.content?.parts?.firstOrNull()?.text` di-decode menjadi `SaranLaporan`.
+- **Keamanan Kunci API (`local.properties`, `androidApp/build.gradle.kts`)**:
+  - Kunci dibaca di Gradle (`BuildConfig.GEMINI_API_KEY` di Android dari `local.properties` yang masuk `.gitignore`) dan `System.getenv("GEMINI_API_KEY")` di Desktop (`jvmMain`), lalu dikirim via parameter konstruktor ke `AsistenGemini` melalui `buatAsisten(kunci)`. Saat kunci kosong pada mode pengembangan/uji, `buatAsisten` otomatis memilih `AsistenPalsu`. Riwayat commit dipastikan bersih tanpa kunci API tertulis.
+
+### Evaluasi 10 Kasus Uji (V1 vs V2) dan Batasan Privasi
+
+| No | Deskripsi Uji | Benar | AI V1 | AI V2 | Status V1 -> V2 |
+| :---: | :--- | :---: | :---: | :---: | :---: |
+| 1 | AC netes ke meja, lantai licin | AC | AC | AC | Cocok |
+| 2 | Lampu koridor berkedip | Listrik | Listrik | Listrik | Cocok |
+| 3 | Stopkontak gosong | Listrik | Listrik | Listrik | Cocok |
+| 4 | Air hujan masuk lewat plafon | Bangunan | Air | Air | Salah |
+| 5 | Proyektor tidak menyala | Elektronik kelas | Listrik | Elektronik kelas | Diperbaiki |
+| 6 | Kursi patah di R201 | Perabot | Perabot | Perabot | Cocok |
+| 7 | Keran wastafel bocor | Air | Air | Air | Cocok |
+| 8 | Pintu R305 macet | Bangunan | Bangunan | Bangunan | Cocok |
+| 9 | AC tidak dingin | AC | AC | AC | Cocok |
+| 10 | Meja dosen goyang | Perabot | Perabot | Perabot | Cocok |
+
+- **Akurasi Kategori**: V1 = **`8 dari 10` (`80%`)** -> setelah memperjelas aturan `Elektronik kelas` dan menambah contoh proyektor di `susunPrompt` (V2), meningkat menjadi **`9 dari 10` (`90%`)**.
+- **Batasan Privasi & Pembatasan AI**: antarmuka `LayarAsisten` menampilkan peringatan agar pelapor **tidak mengirim NIM, nomor HP, nama orang, atau foto wajah**. `AsistenLaporan` hanya menerima string deskripsi, tidak pernah memanggil `kirim()` otomatis, dan pada kondisi gagal (`AsistenUiState.Gagal`) menyediakan tombol **Isi form manual** sambil menjaga pembatalan coroutine (`CancellationException` tetap dilempar ulang).
+
+### Pengujian Unit & Verifikasi Emulator/Desktop (`AsistenDanPromptTest`, `AsistenGeminiHttpTest`, `AsistenViewModelTest`)
+
+- Total unit test lulus setelah perubahan akhir: **`43` test JVM (`:shared:jvmTest`) dan `15` test host Android (`:shared:testAndroidHostTest`) lulus (`0` gagal, `0` dilewati)**.
+- Mencakup uji struktur 4-bagian prompt + uji injeksi, serialisasi `SKEMA_SARAN` + `permintaan()`, simulasi `HttpServer` nyata untuk `AsistenGemini` (sukses 2 tahap, HTTP 429, `candidates` kosong / safety filter, kunci kosong, dan rethrow `CancellationException`), guard double-tap di `AsistenViewModel`, fallback `AsistenGagal`, serta `FormLaporanViewModel.terapkanSaran` dan koreksi `Urgensi` `Tinggi -> Sedang`.
+- Verifikasi langsung pada emulator `Pixel_API_36` dan Desktop JVM (`:desktopApp:run`): simulasi gagal menampilkan pesan aman + **Isi form manual**; saran sukses menampilkan kartu berlabel **Saran AI**; menekan **Pakai** menyalin isian ke form, pelapor mengoreksi urgensi ke **Sedang**, mengisi judul `AC GKU 1 netes`, dan menekan **Kirim** sendiri hingga laporan `#5` tersimpan dan terbuka di layar detail.
+
+### Screenshot Aplikasi Pertemuan 9 (Android & Desktop JVM)
+
+| Asisten AI — Kartu `Saran AI` | Simulasi Gagal + `Isi form manual` | Form Terisi + Koreksi `Sedang` | Detail Laporan `#5` Terkirim | Desktop Tab Asisten AI |
+| :---: | :---: | :---: | :---: | :---: |
+| ![Kartu Saran P9](./screenshot_p9_asisten_saran.png) | ![Gagal P9](./screenshot_p9_asisten_gagal.png) | ![Form Koreksi P9](./screenshot_p9_form_koreksi.png) | ![Detail P9](./screenshot_android_p9.png) | ![Desktop P9](./screenshot_desktop_p9.png) |
