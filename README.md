@@ -114,3 +114,40 @@ e: .../model/StatusLaporan.kt:12:39 'when' expression must be exhaustive. Add th
 ```
 
 Setelah cabang `is StatusLaporan.Ditolak` ditambahkan ke `warna()` (`"merah"`) dan `label()` (`"Ditolak: $alasan"`), kompilasi berhasil (`BUILD SUCCESSFUL`). Untuk menjaga model LaporKampus tetap 3 status sesuai materi, status `Ditolak` kemudian dihapus kembali.
+
+---
+
+## 7. Pertemuan 2 — Bagian 2: Coroutines (`commonMain/data`)
+
+Dilanjutkan pada branch `Pertemuan_2` mengikuti **Video Bagian 2** (`Menunggu server tanpa layar membeku`).
+
+### Berkas yang Diubah & Ditambahkan
+
+- `gradle/libs.versions.toml` & `shared/build.gradle.kts` — mendaftarkan `kotlinx-coroutines-core` (`1.11.0`) dan menambahkannya ke `commonMain.dependencies`.
+- `shared/src/commonMain/kotlin/org/example/project/data/LaporanSumber.kt` — `suspend fun ambilLaporan(id: Int)` (`delay(1000)`), `suspend fun ambilRiwayat(id: Int)` (`delay(800)`), dan `suspend fun muatDetail(id: Int)` memakai `withContext(Dispatchers.IO)` (`import kotlinx.coroutines.IO`).
+- `shared/src/jvmTest/kotlin/org/example/project/CoroutinesBagian2Test.kt` — unit test JVM untuk urutan eksekusi `launch`/`async`, pengukuran waktu `measureTimeMillis` (800 ms, 1500 ms, dan anti-pola `async { }.await()`), serta `muatDetail()`.
+
+### Hasil Pengukuran & Penjelasan (Tugas Bagian 2)
+
+Pengukuran lewat `./gradlew :shared:jvmTest` (`CoroutinesBagian2Test`) menghasilkan:
+
+```text
+Bersamaan (1000 & 800): 1001 ms
+Berurutan (1000 & 800): 1800 ms
+async{}.await() satu baris: 1802 ms
+Bersamaan (1000 & 1500): 1501 ms
+Berurutan (1000 & 1500): 2501 ms
+```
+
+- **Kenapa `async` lebih cepat:** Saat dua blok `async { ... }` dimulai terlebih dulu sebelum `.await()` dipanggil, kedua proses penantian (`1000 ms` dan `800 ms`, atau `1000 ms` dan `1500 ms`) berjalan bersamaan pada thread coroutine, sehingga total waktu hanya mengikuti proses yang paling lama (`~1001 ms` atau `~1501 ms`).
+- **Kenapa `async { ... }.await()` satu baris kembali lambat (`1802 ms`):** Karena `.await()` langsung dipanggil pada baris pertama, eksekusi berhenti menunggu `ambilLaporan(7)` selesai (`1000 ms`) sebelum baris kedua `async { ambilRiwayat(7) }` sempat dimulai (`800 ms`), sehingga perilakunya kembali berurutan.
+
+## 8. Pertemuan 2 — Bagian 3: Flow, Interface Sumber, dan Penanganan Error
+
+- `shared/src/commonMain/kotlin/org/example/project/data/LaporanSumber.kt`: menambahkan `pantauStatus(id: Int): Flow<StatusLaporan>` (tanpa kata kunci `suspend`) memakai builder `flow { ... }` untuk memancarkan `Baru`, `Diproses("Pak Joko")` (`delay(1500)`), dan `Selesai("Lampu proyektor diganti")` (`delay(2000)`).
+- `shared/src/commonMain/kotlin/org/example/project/data/Sumber.kt`: mendefinisikan kontrak generik `interface Sumber<T>`, helper `contohLaporan(id: Int)`, serta `class SumberLaporanPalsu : Sumber<Laporan>` yang memancarkan 3 pembaruan status menggunakan `.copy(status = ...)` (Tugas Bagian 3 No. 3).
+- `shared/src/commonMain/kotlin/org/example/project/data/MuatAman.kt`: mendeklarasikan `val sumber: Sumber<Laporan> = SumberLaporanPalsu()` dan `suspend fun muatAman(id: Int): String` dengan validasi `require(id > 0)`, melempar ulang `CancellationException` agar pembatalan *structured concurrency* tetap berjalan, serta menangkap `Exception` lain menjadi `"Gagal memuat laporan #$id"`.
+- `shared/src/jvmTest/kotlin/org/example/project/FlowBagian3Test.kt`: memverifikasi perilaku *cold flow* (`aliran.collect` 2x berurutan menghasilkan 6 emisi dengan total waktu `7019 ms`), rantai operator `filter` -> `map` -> `onEach` -> `collect` (4 baris selang-seling `Log:` dan `Notifikasi:`), `SumberLaporanPalsu().pantau(7)`, pembatalan `muatAman(7)`, dan penanganan error Flow melalui `.catch { emit("Status tidak bisa dimuat") }`.
+- **Eksperimen Penukaran `.map` dan `.filter` (Tugas Bagian 3 No. 2):**
+  - Saat menulis `pantauStatus(7).map { it.label() }.filter { it !is StatusLaporan.Baru }`, kompilasi `:shared:compileTestKotlinJvm` gagal dengan error `IMPOSSIBLE_IS_CHECK_ERROR: Check for instance is always 'true'.`
+  - **Penyebab:** `.map { it.label() }` mengubah aliran dari `Flow<StatusLaporan>` menjadi `Flow<String>`, sehingga operator `.filter` berikutnya menerima `String` yang tidak pernah bisa bertipe `StatusLaporan.Baru` (pengecekan `!is` selalu bernilai `true`). Solusinya adalah memfilter sebelum `.map` atau memfilter string hasil `.map` (`.filter { it != "Menunggu petugas" }`).
