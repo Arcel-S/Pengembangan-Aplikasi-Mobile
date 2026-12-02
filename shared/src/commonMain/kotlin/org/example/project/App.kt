@@ -10,9 +10,11 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -27,13 +29,14 @@ import org.example.project.nav.RuteForm
 import org.example.project.nav.RuteProfil
 import org.example.project.nav.TAB
 import org.example.project.nav.pindahTab
+import org.example.project.ui.DetailViewModel
 import org.example.project.ui.FormLaporanScreen
 import org.example.project.ui.LayarAsisten
 import org.example.project.ui.LayarDetail
 import org.example.project.ui.LayarProfil
 import org.example.project.ui.LayarUtama
 
-/** Entry point UI LaporKampus — Pertemuan 5 Bagian 2 (Back stack, popUpTo, NavigationBar 3 tab). */
+/** Entry point UI LaporKampus — Pertemuan 5 Bagian 3 (Navigasi 5 layar + DetailViewModel reaktif). */
 @Composable
 @Preview
 fun App() = LaporKampusApp()
@@ -69,8 +72,14 @@ fun LaporKampusApp() = MaterialTheme {
                     )
                 }
                 composable<RuteDetail> { entry ->
-                    val rute: RuteDetail = entry.toRoute()
-                    LayarDetail(id = rute.id, kembali = { nav.popBackStack() })
+                    val id = entry.toRoute<RuteDetail>().id
+                    val vm = viewModel(key = "detail_$id") { DetailViewModel(id) }
+                    val state by vm.uiState.collectAsState()
+                    LayarDetail(
+                        state = state,
+                        kembali = { nav.popBackStack() },
+                        onUbahStatus = { statusBaru -> PenyimpananLaporan.ubahStatus(id, statusBaru) },
+                    )
                 }
                 composable<RuteForm> {
                     FormLaporanScreen(

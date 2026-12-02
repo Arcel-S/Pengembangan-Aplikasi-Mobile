@@ -5,6 +5,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import org.example.project.model.Laporan
+import org.example.project.model.StatusLaporan
 
 /** Penyimpanan bersama sementara untuk daftar laporan memakai StateFlow (Bagian 3). */
 object PenyimpananLaporan {
@@ -14,6 +15,10 @@ object PenyimpananLaporan {
     fun tambah(judul: String, lokasi: String) = _daftar.update { lama ->
         val nextId = (lama.maxOfOrNull { it.id } ?: 0) + 1
         lama + Laporan(nextId, judul, lokasi, null)
+    }
+
+    fun ubahStatus(id: Int, statusBaru: StatusLaporan) = _daftar.update { lama ->
+        lama.map { item -> if (item.id == id) item.copy(status = statusBaru) else item }
     }
 
     fun resetUntukUji() {
