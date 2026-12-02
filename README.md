@@ -504,3 +504,46 @@ Dilanjutkan pada branch `Pertemuan_9` (bercabang dari `Pertemuan_8`) untuk mengh
 | Asisten AI — Kartu `Saran AI` | Simulasi Gagal + `Isi form manual` | Form Terisi + Koreksi `Sedang` | Detail Laporan `#5` Terkirim | Desktop Tab Asisten AI |
 | :---: | :---: | :---: | :---: | :---: |
 | ![Kartu Saran P9](./screenshot_p9_asisten_saran.png) | ![Gagal P9](./screenshot_p9_asisten_gagal.png) | ![Form Koreksi P9](./screenshot_p9_form_koreksi.png) | ![Detail P9](./screenshot_android_p9.png) | ![Desktop P9](./screenshot_desktop_p9.png) |
+
+---
+
+## 16. Pertemuan 10 — Testing, Dependency Injection (Koin), dan Debugging (`Pertemuan_10`)
+
+Dilanjutkan pada branch `Pertemuan_10` (bercabang dari `Pertemuan_9`) untuk menyusun perakitan dependensi aplikasi menggunakan **Koin** serta menambahkan rangkaian **unit test**, **fake repository**, **UI test Compose (`runComposeUiTest`)**, dan pengukuran **code coverage (Kover)** tanpa jaringan maupun kunci API.
+
+### Arsitektur Dependency Injection dengan Koin (`di/ModulAplikasi.kt`)
+
+- **`LaporKampusConfig`**: konfigurasi `baseUrl` dan `geminiApiKey` yang disuplai oleh titik masuk masing-masing platform (`MainActivity.kt`, `desktopApp/main.kt`, `MainViewController.kt`) lewat `modulPlatform`.
+- **`dataModule`**: merakit `HttpClient` (`buatClient()`), `LaporanApi`, `LaporKampusDb`, `SumberLaporan` / `Sumber<Laporan>` (`SumberLaporanOffline`), dan `AsistenLaporan` (`buatAsisten`).
+- **`uiModule`**: mendaftarkan `DaftarViewModel`, `FormLaporanViewModel`, `AsistenViewModel`, serta `DetailViewModel { (id: Int) -> ... }` menggunakan `viewModel { ... }`.
+- **Entry Point & Layar (`App.kt`, `DaftarScreen.kt`, `FormLaporanScreen.kt`, `LayarSekunder.kt`)**: dibungkus `KoinApplication(application = { modules(modulPlatform, dataModule, uiModule) })` dengan ViewModel disuntikkan melalui `koinViewModel()` / `koinViewModel<DetailViewModel>(key = "detail_$id") { parametersOf(id) }`, tetap mempertahankan parameter default `vm` agar layar mudah diuji langsung di UI test.
+
+### Fake Repository & Cakupan Pengujian
+
+- **Fake di memori (`shared/src/commonTest/kotlin/org/example/project/data/SumberUji.kt`)**: mengimplementasikan kontrak `SumberLaporan : Sumber<Laporan>` berbasis `MutableStateFlow`, mendukung `gagal = true` untuk menyimulasikan kegagalan jaringan/kirim dan properti `terkirim` untuk inspeksi di test.
+- **Unit test baru Pertemuan 10 (`commonTest`)**:
+  - `FormLaporanUiStateTest` (`4` test): menguji `bisaKirim` untuk form kosong, judul hanya spasi (`isNotBlank` / minimal 3 huruf), form valid, dan `sedangMengirim = true`.
+  - `FormLaporanViewModelTest` (`3` test): menguji `kirimBerhasilMengosongkanForm`, `kirimGagalTidakMenghapusIsian`, serta pemotongan judul maksimal `40` karakter dengan `StandardTestDispatcher`, `runTest`, dan `advanceUntilIdle()`.
+  - `AsistenViewModelCommonTest` (`3` test): menguji state awal `Kosong`, sukses dengan `AsistenPalsu`, dan gagal dengan `AsistenGagal` (waktu virtual `runTest`).
+  - `ModulAplikasiTest` (`2` test): memverifikasi resolusi `FormLaporanViewModel`, `DaftarViewModel`, `AsistenViewModel`, dan `DetailViewModel { parametersOf(1) }` melalui `uiModule + modulUji` beserta `stopKoin()` di `@AfterTest`.
+- **UI test Compose (`shared/src/jvmTest/kotlin/org/example/project/ui/`)**:
+  - `FormLaporanUiTest`: tombol `Kirim` nonaktif -> mengetik judul 2 huruf menampilkan galat `"Judul minimal 3 huruf"` -> melengkapi judul & lokasi mengaktifkan tombol -> klik `Kirim` menampilkan `"Laporan terkirim"`.
+  - `DaftarLaporanUiTest`: daftar menampilkan 2 laporan dari `SumberUji` dan tombol filter `"Aktif"` menyembunyikan laporan berstatus `Selesai`.
+  - `AsistenUiTest`: menampilkan kartu `"Saran AI"` + `"Pakai"`, menutup saat `"Abaikan"` diklik, dan menampilkan pesan fallback aman saat memakai `AsistenGagal`.
+  - `AppKoinUiTest`: menguji injeksi `koinViewModel()` lewat `KoinApplication` pada `DaftarScreen`, tombol `Proses` di `LayarDetail`, serta ringkasan di `LayarProfil`.
+
+### Perintah Menjalankan Test & Coverage
+
+```bash
+./gradlew :shared:jvmTest :shared:koverLogJvm :shared:koverVerifyJvm --console=plain
+./gradlew :shared:testAndroidHostTest --console=plain
+```
+
+- **Hasil terakhir**: **`63` test JVM (`23` suite) lulus (`0` gagal, `0` dilewati)**, **`27` test host Android (`10` suite) lulus**, dan **Kover JVM line coverage = `64.03%`** (lulus `koverVerifyJvm` dengan ambang minimal `60%`).
+- **Verifikasi runtime (`Pixel_API_36` & Desktop JVM)**: aplikasi berjalan normal dengan Koin DI melintasi tab Beranda, Detail, Asisten AI, dan Profil tanpa galat Logcat maupun crash desktop.
+
+### Screenshot Verifikasi Test, Coverage, & Runtime Pertemuan 10
+
+| Output Terminal `:shared:jvmTest` & Kover | Android Emulator (`DetailViewModel` Koin) | Android Emulator (Tab `Profil`) | Desktop JVM (Koin Runtime) |
+| :---: | :---: | :---: | :---: |
+| ![DesktopTest P10](./screenshot_p10_desktopTest.png) | ![Android Detail P10](./screenshot_android_p10.png) | ![Android Profil P10](./screenshot_p10_profil.png) | ![Desktop P10](./screenshot_desktop_p10.png) |
