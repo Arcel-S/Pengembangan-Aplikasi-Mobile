@@ -16,20 +16,28 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 
-/** Layar form laporan berbasis MVVM (Bagian 3 Langkah 10). */
+/** Layar form laporan berbasis MVVM (Bagian 3 Langkah 10 + otomatis kembali di P5 Bagian 2). */
 @Composable
 fun FormLaporanScreen(
+    selesai: () -> Unit = {},
+    kembali: (() -> Unit)? = null,
     vm: FormLaporanViewModel = viewModel { FormLaporanViewModel() },
     modifier: Modifier = Modifier,
 ) {
     val state by vm.uiState.collectAsState()
+
+    LaunchedEffect(state.pesan) {
+        if (state.pesan != null) selesai()
+    }
 
     Column(
         modifier = modifier
@@ -38,6 +46,11 @@ fun FormLaporanScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        if (kembali != null) {
+            TextButton(onClick = kembali, enabled = !state.sedangMengirim) {
+                Text("< Kembali")
+            }
+        }
         Text("Form Laporan (MVVM + ViewModel)", style = MaterialTheme.typography.titleMedium)
         KolomTeks(
             label = "Judul (${state.judul.length} dari 40)",
