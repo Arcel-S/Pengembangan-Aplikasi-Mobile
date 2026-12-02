@@ -23,16 +23,18 @@ import androidx.compose.ui.unit.dp
 import org.example.project.data.contohTigaLaporan
 import org.example.project.ui.DemoTigaGayaState
 import org.example.project.ui.FormLaporan
+import org.example.project.ui.FormLaporanRotasi
+import org.example.project.ui.FormLaporanSalahDuaSumber
 import org.example.project.ui.FormLaporanTanpaRemember
 import org.example.project.ui.FormLaporanVariabelBiasa
 import org.example.project.ui.LayarUtama
 
-/** Entry point UI LaporKampus — Pertemuan 4 Bagian 1. */
+/** Entry point UI LaporKampus — Pertemuan 4 Bagian 2. */
 @Composable
 @Preview
 fun App() = MaterialTheme {
     var tab by rememberSaveable { mutableIntStateOf(0) }
-    val daftarTab = listOf("Rotasi", "Var Biasa", "Tanpa Remember", "3 Gaya", "Daftar P3")
+    val daftarTab = listOf("Hoisting", "Bug 2 Sumber", "Rotasi P1", "Var Biasa", "Daftar P3")
 
     Surface(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
@@ -52,9 +54,9 @@ fun App() = MaterialTheme {
             }
             when (tab) {
                 0 -> FormLaporan(Modifier.weight(1f))
-                1 -> FormLaporanVariabelBiasa(Modifier.weight(1f))
-                2 -> FormLaporanTanpaRemember(Modifier.weight(1f))
-                3 -> DemoTigaGayaState(Modifier.weight(1f))
+                1 -> FormLaporanSalahDuaSumber(Modifier.weight(1f))
+                2 -> FormLaporanRotasi(Modifier.weight(1f))
+                3 -> FormLaporanVariabelBiasa(Modifier.weight(1f))
                 else -> LayarUtama(contohTigaLaporan)
             }
         }

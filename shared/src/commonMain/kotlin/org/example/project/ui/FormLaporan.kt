@@ -9,8 +9,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -23,9 +25,113 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
-/** Form perbandingan remember vs rememberSaveable untuk uji rotasi (Bagian 1 Langkah 2-4). */
+/**
+ * Form laporan dengan state hoisting (Bagian 2 Langkah 5-6 & Tugas Bagian 2 #1-#2):
+ * memakai KolomTeks stateless untuk judul, lokasi, dan deskripsi serta tombol Kosongkan.
+ */
 @Composable
 fun FormLaporan(modifier: Modifier = Modifier) {
+    var judul by rememberSaveable { mutableStateOf("") }
+    var lokasi by rememberSaveable { mutableStateOf("") }
+    var deskripsi by rememberSaveable { mutableStateOf("") }
+    val galatJudul = if (judul.length in 1..2) "Minimal 3 huruf" else null
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text("Form Laporan (State Hoisting)", style = MaterialTheme.typography.titleMedium)
+        KolomTeks(
+            label = "Judul (${judul.length}/40)",
+            value = judul,
+            onValueChange = { judul = it.take(40) },
+            pesanGalat = galatJudul,
+        )
+        KolomTeks(
+            label = "Lokasi",
+            value = lokasi,
+            onValueChange = { lokasi = it },
+        )
+        KolomTeks(
+            label = "Deskripsi",
+            value = deskripsi,
+            onValueChange = { deskripsi = it },
+            singleLine = false,
+            minLines = 3,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(
+                onClick = {
+                    judul = ""
+                    lokasi = ""
+                    deskripsi = ""
+                },
+            ) {
+                Text("Kosongkan")
+            }
+        }
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Pratinjau", style = MaterialTheme.typography.titleSmall)
+                Text("Judul: ${judul.ifBlank { "-" }}")
+                Text("Lokasi: ${lokasi.ifBlank { "-" }}")
+                Text("Deskripsi: ${deskripsi.ifBlank { "-" }}")
+            }
+        }
+    }
+}
+
+/**
+ * Form demonstrasi kesalahan umum dua sumber kebenaran (Bagian 2 No. 3):
+ * saat Kosongkan ditekan, state parent menjadi kosong tetapi kolom anak tetap berisi teks lama.
+ */
+@Composable
+fun FormLaporanSalahDuaSumber(modifier: Modifier = Modifier) {
+    var judul by remember { mutableStateOf("") }
+    var lokasi by remember { mutableStateOf("") }
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text("Bug Dua Sumber Kebenaran (Bagian 2 #3)", style = MaterialTheme.typography.titleMedium)
+        KolomTeksDuaSumberSalah(
+            label = "Judul (ingat di anak)",
+            value = judul,
+            onValueChange = { judul = it },
+        )
+        KolomTeksDuaSumberSalah(
+            label = "Lokasi (ingat di anak)",
+            value = lokasi,
+            onValueChange = { lokasi = it },
+        )
+        OutlinedButton(
+            onClick = {
+                judul = ""
+                lokasi = ""
+            },
+        ) {
+            Text("Kosongkan")
+        }
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("State parent setelah Kosongkan:", style = MaterialTheme.typography.titleSmall)
+                Text("Parent judul: '$judul'")
+                Text("Parent lokasi: '$lokasi'")
+            }
+        }
+    }
+}
+
+/** Form perbandingan remember vs rememberSaveable untuk uji rotasi (Bagian 1 Langkah 2-4). */
+@Composable
+fun FormLaporanRotasi(modifier: Modifier = Modifier) {
     var judulRemember by remember { mutableStateOf("") }
     var judulSaveable by rememberSaveable { mutableStateOf("") }
 
