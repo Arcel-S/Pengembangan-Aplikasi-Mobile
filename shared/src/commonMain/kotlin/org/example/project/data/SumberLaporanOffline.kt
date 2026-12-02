@@ -41,11 +41,11 @@ fun pantauSemua(db: LaporKampusDb): Flow<List<Laporan>> =
 class SumberLaporanOffline(
     private val db: LaporKampusDb,
     private val api: LaporanApi,
-) : Sumber<Laporan> {
+) : SumberLaporan {
 
-    fun pantauSemua(): Flow<List<Laporan>> = pantauSemua(db)
+    override fun pantauSemua(): Flow<List<Laporan>> = pantauSemua(db)
 
-    suspend fun segarkan() {
+    override suspend fun segarkan() {
         val dariServer = api.semua()
         db.transaction {
             db.laporanQueries.hapusSemua()
@@ -78,7 +78,7 @@ class SumberLaporanOffline(
         return dto.keLaporan()
     }
 
-    suspend fun ubahStatus(id: Int, statusBaru: StatusLaporan): Laporan {
+    override suspend fun ubahStatus(id: Int, statusBaru: StatusLaporan): Laporan {
         val dto = api.ubahStatus(id, statusBaru.keStatusDto())
         simpanKeDb(dto)
         return dto.keLaporan()

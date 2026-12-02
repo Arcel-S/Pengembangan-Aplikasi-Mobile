@@ -9,7 +9,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import org.example.project.data.SumberLaporanOffline
+import org.example.project.data.SumberLaporan
 import org.example.project.model.Laporan
 
 /**
@@ -17,7 +17,7 @@ import org.example.project.model.Laporan
  * - [laporan] selalu berasal dari Flow database lokal.
  * - [pesan] bernilai non-null hanya sebagai banner kecil saat penyegaran jaringan gagal.
  */
-class DaftarViewModel(private val sumber: SumberLaporanOffline) : ViewModel() {
+class DaftarViewModel(private val sumber: SumberLaporan) : ViewModel() {
     val laporan: StateFlow<List<Laporan>> = sumber.pantauSemua()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 

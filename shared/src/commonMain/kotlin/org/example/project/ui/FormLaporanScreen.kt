@@ -24,20 +24,21 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlin.math.max
 import org.example.project.ai.GEDUNG
 import org.example.project.ai.KATEGORI
 import org.example.project.ai.URGENSI
 import org.example.project.platform.rememberAksiFotoBukti
+import org.koin.compose.viewmodel.koinViewModel
 
 /** Layar form laporan berbasis MVVM; hanya menutup/berpindah saat [FormLaporanUiState.pesan] == "Laporan terkirim". */
 @Composable
 fun FormLaporanScreen(
     selesai: (Int?) -> Unit = {},
     kembali: (() -> Unit)? = null,
-    vm: FormLaporanViewModel = viewModel { FormLaporanViewModel() },
+    vm: FormLaporanViewModel = koinViewModel(),
     modifier: Modifier = Modifier,
 ) {
     val state by vm.uiState.collectAsState()
@@ -65,11 +66,13 @@ fun FormLaporanScreen(
             value = state.judul,
             onValueChange = vm::ubahJudul,
             pesanGalat = state.galatJudul,
+            modifier = Modifier.testTag("inputJudul"),
         )
         KolomTeks(
             label = "Lokasi",
             value = state.lokasi,
             onValueChange = vm::ubahLokasi,
+            modifier = Modifier.testTag("inputLokasi"),
         )
         Row(
             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -166,7 +169,7 @@ fun FormLaporanScreen(
             Button(
                 onClick = { vm.kirim() },
                 enabled = state.bisaKirim,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).testTag("tombolKirim"),
             ) {
                 if (state.sedangMengirim) {
                     CircularProgressIndicator(

@@ -6,6 +6,7 @@ plugins {
     alias(libs.plugins.composeMultiplatform)
     alias(libs.plugins.composeCompiler)
     alias(libs.plugins.kotlinSerialization)
+    alias(libs.plugins.kover)
     alias(libs.plugins.sqlDelight)
 }
 
@@ -66,6 +67,9 @@ kotlin {
             implementation(libs.navigation.compose)
             implementation(libs.sqldelight.runtime)
             implementation(libs.sqldelight.coroutines)
+            api(libs.koin.core)
+            implementation(libs.koin.compose)
+            implementation(libs.koin.compose.viewmodel)
         }
         jvmMain.dependencies {
             implementation(libs.ktor.client.cio)
@@ -77,9 +81,13 @@ kotlin {
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)
+            implementation(libs.kotlinx.coroutines.test)
+            implementation(libs.koin.test)
+            implementation(libs.compose.uiTest)
         }
         jvmTest.dependencies {
             implementation(libs.kotlinx.coroutinesSwing)
+            implementation(compose.desktop.currentOs)
         }
         getByName("androidDeviceTest").dependencies {
             implementation(libs.androidx.testRunner)
@@ -95,6 +103,27 @@ sqldelight {
     databases {
         create("LaporKampusDb") {
             packageName.set("org.example.project.db")
+        }
+    }
+}
+
+kover {
+    reports {
+        filters {
+            excludes {
+                classes(
+                    "*ComposableSingletons*",
+                    "*generated.resources*",
+                    "org.example.project.db.LaporKampusDb*",
+                    "org.example.project.db.*Queries*",
+                    "org.example.project.db.shared.*",
+                )
+            }
+        }
+        verify {
+            rule {
+                minBound(60)
+            }
         }
     }
 }

@@ -14,6 +14,13 @@ interface Sumber<T> {
     suspend fun kirim(baru: T): T
 }
 
+/** Kontrak repository laporan untuk daftar reaktif, penyegaran, dan pembaruan status. */
+interface SumberLaporan : Sumber<Laporan> {
+    fun pantauSemua(): Flow<List<Laporan>>
+    suspend fun segarkan()
+    suspend fun ubahStatus(id: Int, statusBaru: StatusLaporan): Laporan
+}
+
 /** Membuat satu data contoh laporan untuk simulasi sumber data. */
 fun contohLaporan(id: Int) = Laporan(id, "Proyektor mati", "GKU 1 R201", null)
 

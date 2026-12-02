@@ -25,40 +25,29 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import org.example.project.ai.AsistenGagal
-import org.example.project.ai.AsistenLaporan
-import org.example.project.ai.AsistenPalsu
 import org.example.project.ai.SaranLaporan
 import org.example.project.model.Laporan
 import org.example.project.model.StatusLaporan
 import org.example.project.sapaan
+import org.koin.compose.viewmodel.koinViewModel
 
 /** Layar Asisten AI (Modul 9): saran kategori/gedung/urgensi yang bisa diubah atau diabaikan pelapor. */
 @Composable
 fun LayarAsisten(
-    asisten: AsistenLaporan = AsistenPalsu(),
     onPakai: (SaranLaporan, String) -> Unit = { _, _ -> },
     onIsiManual: (String) -> Unit = {},
+    vm: AsistenViewModel = koinViewModel(),
     modifier: Modifier = Modifier,
 ) {
     var deskripsi by rememberSaveable { mutableStateOf("") }
     var simulasikanGagal by rememberSaveable { mutableStateOf(false) }
-    val vm = remember(asisten) {
-        AsistenViewModel(
-            asisten = object : AsistenLaporan {
-                private val gagal = AsistenGagal(jedaMs = 150L)
-                override suspend fun sarankan(isi: String): Result<SaranLaporan> =
-                    if (simulasikanGagal) gagal.sarankan(isi) else asisten.sarankan(isi)
-            }
-        )
-    }
     val state by vm.ui.collectAsState()
 
     Column(
@@ -85,7 +74,7 @@ fun LayarAsisten(
             onValueChange = { deskripsi = it },
             label = { Text("Deskripsi kerusakan fasilitas") },
             minLines = 3,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().testTag("inputDeskripsiAi"),
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(
@@ -101,9 +90,9 @@ fun LayarAsisten(
             )
         }
         Button(
-            onClick = { vm.minta(deskripsi) },
+            onClick = { vm.minta(deskripsi, paksaGagal = simulasikanGagal) },
             enabled = deskripsi.isNotBlank() && state != AsistenUiState.Memuat,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().testTag("tombolMintaSaran"),
         ) {
             if (state == AsistenUiState.Memuat) {
                 CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
