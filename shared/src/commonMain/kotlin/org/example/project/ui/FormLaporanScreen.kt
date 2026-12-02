@@ -1,5 +1,6 @@
 package org.example.project.ui
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,6 +14,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -24,6 +26,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import kotlin.math.max
+import org.example.project.domain.GEDUNG_KAMPUS
+import org.example.project.platform.rememberAksiFotoBukti
 
 /** Layar form laporan berbasis MVVM; hanya menutup/berpindah saat [FormLaporanUiState.pesan] == "Laporan terkirim". */
 @Composable
@@ -34,6 +39,7 @@ fun FormLaporanScreen(
     modifier: Modifier = Modifier,
 ) {
     val state by vm.uiState.collectAsState()
+    val aksiFoto = rememberAksiFotoBukti { vm.lampirkanFoto(it) }
 
     LaunchedEffect(state.pesan) {
         if (state.pesan == "Laporan terkirim") selesai(state.idTerkirim)
@@ -63,6 +69,24 @@ fun FormLaporanScreen(
             value = state.lokasi,
             onValueChange = vm::ubahLokasi,
         )
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            OutlinedButton(
+                onClick = vm::isiGedungTerdekat,
+                enabled = !state.sedangMengirim,
+            ) {
+                Text("Gedung terdekat")
+            }
+            GEDUNG_KAMPUS.keys.forEach { namaGedung ->
+                FilterChip(
+                    selected = state.lokasi == namaGedung,
+                    onClick = { vm.ubahLokasi(namaGedung) },
+                    label = { Text(namaGedung) },
+                )
+            }
+        }
         KolomTeks(
             label = "Deskripsi (opsional)",
             value = state.deskripsi,
@@ -70,6 +94,40 @@ fun FormLaporanScreen(
             singleLine = false,
             minLines = 3,
         )
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(
+                    onClick = aksiFoto.ambilFoto,
+                    enabled = !state.sedangMengirim,
+                ) {
+                    Text("Ambil foto bukti")
+                }
+                if (state.foto != null) {
+                    TextButton(onClick = vm::hapusFoto, enabled = !state.sedangMengirim) {
+                        Text("Hapus foto")
+                    }
+                }
+            }
+            state.foto?.let { bytes ->
+                Text(
+                    text = "Foto terlampir, ${max(1, bytes.size / 1024)} KB (${bytes.size} B)",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+            if (state.foto == null && aksiFoto.pesanIzin != null) {
+                Text(
+                    text = aksiFoto.pesanIzin,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+                if (aksiFoto.perluBukaPengaturan) {
+                    TextButton(onClick = aksiFoto.bukaPengaturan) {
+                        Text("Buka Pengaturan")
+                    }
+                }
+            }
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(
                 onClick = vm::kosongkan,

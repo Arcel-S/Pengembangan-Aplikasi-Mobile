@@ -38,6 +38,10 @@ import org.example.project.nav.RuteForm
 import org.example.project.nav.RuteProfil
 import org.example.project.nav.TAB
 import org.example.project.nav.pindahTab
+import org.example.project.platform.Pemberitahu
+import org.example.project.platform.PenyediaLokasi
+import org.example.project.platform.PenyediaLokasiPalsu
+import org.example.project.platform.rememberMintaIzinNotifikasi
 import org.example.project.ui.DaftarScreen
 import org.example.project.ui.DaftarViewModel
 import org.example.project.ui.DetailViewModel
@@ -48,12 +52,19 @@ import org.example.project.ui.LayarDetail
 import org.example.project.ui.LayarProfil
 import org.example.project.ui.LayarUtama
 
-/** Entry point UI LaporKampus — Pertemuan 7 (SQLDelight + Offline-first + Draf Form). */
+/** Entry point UI LaporKampus — Pertemuan 8 (Fitur Khusus Platform + Izin + Callback). */
 @Composable
 fun App(
     driverFactory: DriverFactory,
+    pemberitahu: Pemberitahu? = null,
+    penyediaLokasi: PenyediaLokasi = PenyediaLokasiPalsu(null),
     baseUrl: String = BASE_URL,
-) = LaporKampusApp(driverFactory = driverFactory, baseUrl = baseUrl)
+) = LaporKampusApp(
+    driverFactory = driverFactory,
+    pemberitahu = pemberitahu,
+    penyediaLokasi = penyediaLokasi,
+    baseUrl = baseUrl,
+)
 
 @Composable
 fun LaporKampusPreview() = MaterialTheme {
@@ -63,6 +74,8 @@ fun LaporKampusPreview() = MaterialTheme {
 @Composable
 fun LaporKampusApp(
     driverFactory: DriverFactory,
+    pemberitahu: Pemberitahu? = null,
+    penyediaLokasi: PenyediaLokasi = PenyediaLokasiPalsu(null),
     baseUrl: String = BASE_URL,
 ) = MaterialTheme {
     val db = remember(driverFactory) { LaporKampusDb(driverFactory.createDriver()) }
@@ -71,6 +84,8 @@ fun LaporKampusApp(
     }
     val nav = rememberNavController()
     var perluSegarkanDaftar by remember { mutableStateOf(0) }
+    var sudahMintaIzinNotifikasi by remember { mutableStateOf(false) }
+    val mintaIzinNotifikasi = rememberMintaIzinNotifikasi()
     val daftarTerkini by sumberOffline.pantauSemua().collectAsState(initial = emptyList())
 
     Surface(modifier = Modifier.fillMaxSize()) {
@@ -114,6 +129,7 @@ fun LaporKampusApp(
                         DetailViewModel(
                             id = id,
                             sumber = sumberOffline,
+                            pemberitahu = pemberitahu,
                             onSimpanStatus = { laporanId, statusBaru ->
                                 sumberOffline.ubahStatus(laporanId, statusBaru)
                             },
@@ -127,10 +143,14 @@ fun LaporKampusApp(
                     )
                 }
                 composable<RuteForm> {
-                    val vm = viewModel { FormLaporanViewModel(sumberOffline) }
+                    val vm = viewModel { FormLaporanViewModel(sumberOffline, penyediaLokasi) }
                     FormLaporanScreen(
                         selesai = { idBaru ->
                             perluSegarkanDaftar++
+                            if (!sudahMintaIzinNotifikasi) {
+                                sudahMintaIzinNotifikasi = true
+                                mintaIzinNotifikasi()
+                            }
                             if (idBaru != null) {
                                 nav.navigate(RuteDetail(idBaru)) {
                                     popUpTo<RuteBeranda>()

@@ -15,16 +15,22 @@ import org.example.project.data.Sumber
 import org.example.project.data.SumberLaporanOffline
 import org.example.project.data.SumberLaporanPalsu
 import org.example.project.data.pesanUntuk
+import org.example.project.domain.GEDUNG_KAMPUS
+import org.example.project.domain.gedungTerdekat
 import org.example.project.model.Laporan
+import org.example.project.platform.PenyediaLokasi
+import org.example.project.platform.PenyediaLokasiPalsu
 
 /**
  * ViewModel pengelola state form laporan:
  * - Mengirim laporan melalui [Sumber].
  * - Bila [sumber] adalah [SumberLaporanOffline], otomatis memulihkan & menyimpan draf dengan `debounce(500)`.
+ * - Mendukung lampiran foto bukti [ByteArray] dan deteksi [gedungTerdekat] melalui [PenyediaLokasi].
  */
 @OptIn(FlowPreview::class)
 class FormLaporanViewModel(
     private val sumber: Sumber<Laporan> = SumberLaporanPalsu(jedaSimulasiMs = 0L),
+    private val penyediaLokasi: PenyediaLokasi = PenyediaLokasiPalsu(null),
 ) : ViewModel() {
     private val sumberOffline = sumber as? SumberLaporanOffline
     private val _uiState = MutableStateFlow(FormLaporanUiState())
@@ -74,6 +80,31 @@ class FormLaporanViewModel(
 
     fun ubahPrioritas(nilai: Int) {
         _uiState.update { it.copy(prioritas = nilai.coerceIn(1, 5)) }
+    }
+
+    fun lampirkanFoto(data: ByteArray?) {
+        if (data != null) {
+            _uiState.update { it.copy(foto = data, pesan = null) }
+        }
+    }
+
+    fun hapusFoto() {
+        _uiState.update { it.copy(foto = null) }
+    }
+
+    fun isiGedungTerdekat() {
+        viewModelScope.launch {
+            val koordinat = penyediaLokasi.sekarang()
+            val terdekat = koordinat?.let { gedungTerdekat(it, GEDUNG_KAMPUS) }
+            if (terdekat != null) {
+                sudahDiubah = true
+                _uiState.update { it.copy(lokasi = terdekat, pesan = null) }
+            } else {
+                _uiState.update {
+                    it.copy(pesan = "Lokasi belum tersedia atau izin ditolak. Silakan pilih gedung dari daftar.")
+                }
+            }
+        }
     }
 
     fun kosongkan() {

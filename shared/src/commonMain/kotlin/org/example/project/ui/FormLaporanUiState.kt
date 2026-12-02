@@ -8,6 +8,7 @@ data class FormLaporanUiState(
     val lokasi: String = "",
     val deskripsi: String = "",
     val prioritas: Int = 3,
+    val foto: ByteArray? = null,
     val sedangMengirim: Boolean = false,
     val pesan: String? = null,
     val idTerkirim: Int? = null,
@@ -25,6 +26,31 @@ data class FormLaporanUiState(
         get() = judul.trim().length >= 3 &&
             lokasi.isNotBlank() &&
             !sedangMengirim
+
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is FormLaporanUiState) return false
+        return judul == other.judul &&
+            lokasi == other.lokasi &&
+            deskripsi == other.deskripsi &&
+            prioritas == other.prioritas &&
+            ((foto == null && other.foto == null) || (foto != null && other.foto != null && foto.contentEquals(other.foto))) &&
+            sedangMengirim == other.sedangMengirim &&
+            pesan == other.pesan &&
+            idTerkirim == other.idTerkirim
+    }
+
+    override fun hashCode(): Int {
+        var result = judul.hashCode()
+        result = 31 * result + lokasi.hashCode()
+        result = 31 * result + deskripsi.hashCode()
+        result = 31 * result + prioritas
+        result = 31 * result + (foto?.contentHashCode() ?: 0)
+        result = 31 * result + sedangMengirim.hashCode()
+        result = 31 * result + (pesan?.hashCode() ?: 0)
+        result = 31 * result + (idTerkirim ?: 0)
+        return result
+    }
 }
 
 /** Mengonversi isi form menjadi objek [Laporan] dengan id 0 (id asli ditetapkan oleh server). */
@@ -32,5 +58,5 @@ fun FormLaporanUiState.keLaporan() = Laporan(
     id = 0,
     judul = judul.trim(),
     lokasi = lokasi.trim(),
-    fotoUrl = null,
+    fotoUrl = foto?.let { "lokal://bukti-${it.size}.jpg" },
 )

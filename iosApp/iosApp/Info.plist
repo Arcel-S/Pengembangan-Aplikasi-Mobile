@@ -4,5 +4,9 @@
 <dict>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>Foto membantu petugas melihat kerusakan fasilitas secara langsung.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Lokasi digunakan untuk memilih gedung kampus terdekat secara otomatis.</string>
 </dict>
 </plist>
