@@ -8,6 +8,6 @@ fun main() = application {
         onCloseRequest = ::exitApplication,
         title = "LaporKampus",
     ) {
-        App()
+        App(baseUrl = "http://127.0.0.1:18080")
     }
 }

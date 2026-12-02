@@ -2,16 +2,22 @@ package org.example.project.ui
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import org.example.project.data.PenyimpananLaporan
+import org.example.project.data.Sumber
+import org.example.project.data.SumberLaporanPalsu
+import org.example.project.data.pesanUntuk
+import org.example.project.model.Laporan
 
-/** ViewModel pengelola state dan logika pengiriman form laporan (Bagian 3 Langkah 9). */
-class FormLaporanViewModel : ViewModel() {
+/** ViewModel pengelola state form laporan yang mengirim laporan melalui [Sumber]. */
+class FormLaporanViewModel(
+    private val sumber: Sumber<Laporan> = SumberLaporanPalsu(jedaSimulasiMs = 0L),
+) : ViewModel() {
     private val _uiState = MutableStateFlow(FormLaporanUiState())
     val uiState: StateFlow<FormLaporanUiState> = _uiState.asStateFlow()
 
@@ -35,17 +41,23 @@ class FormLaporanViewModel : ViewModel() {
         _uiState.value = FormLaporanUiState()
     }
 
-    fun kirim(jedaSimulasiMs: Long = 800L) {
-        if (!_uiState.value.bisaKirim) return
-        _uiState.update { it.copy(sedangMengirim = true, pesan = null) }
+    fun kirim(jedaSimulasiMs: Long = 0L) {
+        val s = _uiState.value
+        if (!s.bisaKirim) return
+        _uiState.value = s.copy(sedangMengirim = true, pesan = null, idTerkirim = null)
         viewModelScope.launch {
             if (jedaSimulasiMs > 0) delay(jedaSimulasiMs)
-            val state = _uiState.value
-            PenyimpananLaporan.tambah(state.judul.trim(), state.lokasi.trim())
-            _uiState.update {
+            _uiState.value = try {
+                val tersimpan = sumber.kirim(s.keLaporan())
                 FormLaporanUiState(
-                    pesan = "Terkirim! '${state.judul.trim()}' ditambahkan ke daftar.",
+                    pesan = "Laporan terkirim",
+                    idTerkirim = tersimpan.id,
                 )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Isi form tetap dipertahankan jika gagal agar pengguna bisa menekan Kirim ulang.
+                s.copy(sedangMengirim = false, pesan = pesanUntuk(e))
             }
         }
     }

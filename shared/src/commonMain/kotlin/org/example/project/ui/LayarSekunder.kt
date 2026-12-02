@@ -10,7 +10,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -18,7 +17,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import org.example.project.data.PenyimpananLaporan
+import org.example.project.model.Laporan
 import org.example.project.model.StatusLaporan
 import org.example.project.sapaan
 
@@ -51,10 +50,12 @@ fun LayarAsisten(modifier: Modifier = Modifier) {
     }
 }
 
-/** Layar placeholder tab Profil & ringkasan laporan pelapor (Pertemuan 5). */
+/** Layar placeholder tab Profil & ringkasan laporan pelapor (Pertemuan 5 & 6). */
 @Composable
-fun LayarProfil(modifier: Modifier = Modifier) {
-    val daftar by PenyimpananLaporan.daftar.collectAsState()
+fun LayarProfil(
+    daftar: List<Laporan> = emptyList(),
+    modifier: Modifier = Modifier,
+) {
     val aktif = daftar.count { it.status !is StatusLaporan.Selesai }
 
     Column(

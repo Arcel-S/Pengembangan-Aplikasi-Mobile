@@ -25,10 +25,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 
-/** Layar form laporan berbasis MVVM (Bagian 3 Langkah 10 + otomatis kembali di P5 Bagian 2). */
+/** Layar form laporan berbasis MVVM; hanya menutup/berpindah saat [FormLaporanUiState.pesan] == "Laporan terkirim". */
 @Composable
 fun FormLaporanScreen(
-    selesai: () -> Unit = {},
+    selesai: (Int?) -> Unit = {},
     kembali: (() -> Unit)? = null,
     vm: FormLaporanViewModel = viewModel { FormLaporanViewModel() },
     modifier: Modifier = Modifier,
@@ -36,7 +36,7 @@ fun FormLaporanScreen(
     val state by vm.uiState.collectAsState()
 
     LaunchedEffect(state.pesan) {
-        if (state.pesan != null) selesai()
+        if (state.pesan == "Laporan terkirim") selesai(state.idTerkirim)
     }
 
     Column(
@@ -99,7 +99,11 @@ fun FormLaporanScreen(
                 Text(
                     text = pesan,
                     modifier = Modifier.padding(12.dp),
-                    color = MaterialTheme.colorScheme.primary,
+                    color = if (pesan == "Laporan terkirim") {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.error
+                    },
                 )
             }
         }

@@ -12,9 +12,13 @@ object PenyimpananLaporan {
     private val _daftar = MutableStateFlow(contohTigaLaporan)
     val daftar: StateFlow<List<Laporan>> = _daftar.asStateFlow()
 
-    fun tambah(judul: String, lokasi: String) = _daftar.update { lama ->
-        val nextId = (lama.maxOfOrNull { it.id } ?: 0) + 1
-        lama + Laporan(nextId, judul, lokasi, null)
+    fun tambah(judul: String, lokasi: String): Laporan {
+        var tersimpan: Laporan? = null
+        _daftar.update { lama ->
+            val nextId = (lama.maxOfOrNull { it.id } ?: 0) + 1
+            Laporan(nextId, judul, lokasi, null).also { tersimpan = it }.let { lama + it }
+        }
+        return tersimpan ?: _daftar.value.last()
     }
 
     fun ubahStatus(id: Int, statusBaru: StatusLaporan) = _daftar.update { lama ->
