@@ -1,58 +1,60 @@
 package org.example.project
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import org.example.project.data.PenyimpananLaporan
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
+import org.example.project.nav.RuteAsisten
+import org.example.project.nav.RuteBeranda
+import org.example.project.nav.RuteDetail
+import org.example.project.nav.RuteForm
+import org.example.project.nav.RuteProfil
 import org.example.project.ui.FormLaporanScreen
+import org.example.project.ui.LayarDetail
 import org.example.project.ui.LayarUtama
 
-/** Entry point UI LaporKampus — Pertemuan 4 Bagian 3 (Form MVVM terhubung ke Daftar). */
+/** Entry point UI LaporKampus — Pertemuan 5 Bagian 1 (NavHost & Rute Bertipe). */
 @Composable
 @Preview
-fun App() = MaterialTheme {
-    var diForm by rememberSaveable { mutableStateOf(false) }
-    val daftar by PenyimpananLaporan.daftar.collectAsState()
+fun App() = LaporKampusApp()
 
+@Composable
+fun LaporKampusApp() = MaterialTheme {
+    val nav = rememberNavController()
     Surface(modifier = Modifier.fillMaxSize()) {
-        Column(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    if (diForm) "Buat Laporan Baru" else "Daftar Laporan (${daftar.size})",
-                    style = MaterialTheme.typography.titleMedium,
+        NavHost(
+            navController = nav,
+            startDestination = RuteBeranda,
+            modifier = Modifier.fillMaxSize().safeDrawingPadding(),
+        ) {
+            composable<RuteBeranda> {
+                LayarUtama(
+                    bukaDetail = { id -> nav.navigate(RuteDetail(id)) },
+                    bukaForm = { nav.navigate(RuteForm) },
                 )
-                Button(onClick = { diForm = !diForm }) {
-                    Text(if (diForm) "Lihat daftar" else "Lapor")
-                }
             }
-            if (diForm) {
-                FormLaporanScreen(modifier = Modifier.weight(1f))
-            } else {
-                LayarUtama(daftar)
+            composable<RuteDetail> { entry ->
+                val rute: RuteDetail = entry.toRoute()
+                LayarDetail(id = rute.id, kembali = { nav.popBackStack() })
+            }
+            composable<RuteForm> {
+                FormLaporanScreen(modifier = Modifier.fillMaxSize())
+            }
+            composable<RuteAsisten> {
+                Text("Asisten AI, diisi di Modul 9", modifier = Modifier.padding(16.dp))
+            }
+            composable<RuteProfil> {
+                Text("Profil", modifier = Modifier.padding(16.dp))
             }
         }
     }

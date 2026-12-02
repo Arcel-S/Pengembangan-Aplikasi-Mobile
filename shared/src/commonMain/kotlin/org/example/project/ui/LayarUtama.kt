@@ -2,6 +2,7 @@ package org.example.project.ui
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -13,9 +14,11 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -23,34 +26,29 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import org.example.project.model.Laporan
+import org.example.project.data.PenyimpananLaporan
 import org.example.project.model.StatusLaporan
 
-/** Layar utama LaporKampus berisi header, filter aktif, daftar laporan lazy, dan FAB tambah. */
+/** Layar utama daftar laporan LaporKampus berbasis UDF tanpa mengenal NavController. */
 @Composable
-fun LayarUtama(semua: List<Laporan>) {
-    var daftar by remember(semua) { mutableStateOf(semua) }
-    var hanyaAktif by remember { mutableStateOf(false) }
-    var dipilih by remember { mutableStateOf<Laporan?>(null) }
+fun LayarUtama(
+    bukaDetail: (Int) -> Unit,
+    bukaForm: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val semua by PenyimpananLaporan.daftar.collectAsState()
+    var hanyaAktif by rememberSaveable { mutableStateOf(false) }
 
-    val tampil = remember(daftar, hanyaAktif) {
-        if (hanyaAktif) laporanBelumSelesaiTerbaru(daftar)
-        else daftar.sortedByDescending { it.id }
+    val tampil = remember(semua, hanyaAktif) {
+        if (hanyaAktif) laporanBelumSelesaiTerbaru(semua)
+        else semua.sortedByDescending { it.id }
     }
 
     Scaffold(
+        modifier = modifier,
+        contentWindowInsets = WindowInsets(0),
         floatingActionButton = {
-            FloatingActionButton(
-                onClick = {
-                    val nextId = (daftar.maxOfOrNull { it.id } ?: 0) + 1
-                    daftar = daftar + Laporan(
-                        id = nextId,
-                        judul = "Laporan baru #$nextId",
-                        lokasi = "GKU ${(nextId % 3) + 1} R10${nextId % 9}",
-                        fotoUrl = null,
-                    )
-                },
-            ) {
+            FloatingActionButton(onClick = bukaForm) {
                 Icon(Icons.Default.Add, contentDescription = "Buat laporan")
             }
         },
@@ -64,9 +62,8 @@ fun LayarUtama(semua: List<Laporan>) {
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text("LaporKampus", fontSize = 28.sp, fontWeight = FontWeight.Bold)
-                    val ringkasDipilih = dipilih?.let { " | Dipilih: #${it.id} ${it.judul}" } ?: ""
                     Text(
-                        text = "${tampil.count { it.status !is StatusLaporan.Selesai }} laporan aktif$ringkasDipilih",
+                        text = "${tampil.count { it.status !is StatusLaporan.Selesai }} dari ${semua.size} laporan aktif",
                         color = Color.Gray,
                         fontSize = 13.sp,
                     )
@@ -77,7 +74,7 @@ fun LayarUtama(semua: List<Laporan>) {
             }
             DaftarLaporan(
                 semua = tampil,
-                onPilih = { dipilih = it },
+                onPilih = { bukaDetail(it.id) },
                 modifier = Modifier.weight(1f).fillMaxWidth(),
             )
         }
