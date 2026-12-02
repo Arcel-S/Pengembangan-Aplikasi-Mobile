@@ -90,3 +90,27 @@ Kata kunci `expect` di `commonMain` berfungsi sebagai janji bahwa suatu fungsi a
 ### Android
 
 ![Screenshot Android](./screenshot_android.png)
+
+---
+
+## 6. Pertemuan 2 — Bagian 1: Model Data (`commonMain/model`)
+
+Dilanjutkan di branch `Pertemuan_2` mengikuti **Video Bagian 1** (`Model Data, Coroutines, dan Flow`).
+
+### Berkas yang Ditambahkan
+
+- `shared/src/commonMain/kotlin/org/example/project/model/StatusLaporan.kt` — `sealed class StatusLaporan` (`Baru`, `Diproses(petugas)`, `Selesai(catatan)`) dan fungsi `warna(s: StatusLaporan)`.
+- `shared/src/commonMain/kotlin/org/example/project/model/Laporan.kt` — `data class Laporan(id, judul, lokasi, fotoUrl: String?, status: StatusLaporan = StatusLaporan.Baru)`.
+- `shared/src/commonMain/kotlin/org/example/project/model/LaporanExt.kt` — extension function `StatusLaporan.label()`, `Laporan.ringkas()`, dan `Laporan.adaFoto()` (`fotoUrl?.isNotBlank() ?: false`, tanpa `!!`).
+- `shared/src/commonTest/kotlin/org/example/project/ModelLaporanTest.kt` — unit test untuk `toString()`, `equals()`, `copy()`, `warna()`, `label()`, `ringkas()`, `adaFoto()`, lambda `filter`/`map`, dan keluaran *Tebak lalu buktikan*.
+
+### Catatan Eksperimen `Ditolak(alasan)` (Tugas Bagian 1)
+
+Saat menambahkan sementara `data class Ditolak(val alasan: String) : StatusLaporan()`, kompilasi `:shared:compileKotlinJvm` langsung gagal dengan pesan:
+
+```text
+e: .../model/LaporanExt.kt:4:37 'when' expression must be exhaustive. Add the 'is Ditolak' branch or an 'else' branch.
+e: .../model/StatusLaporan.kt:12:39 'when' expression must be exhaustive. Add the 'is Ditolak' branch or an 'else' branch.
+```
+
+Setelah cabang `is StatusLaporan.Ditolak` ditambahkan ke `warna()` (`"merah"`) dan `label()` (`"Ditolak: $alasan"`), kompilasi berhasil (`BUILD SUCCESSFUL`). Untuk menjaga model LaporKampus tetap 3 status sesuai materi, status `Ditolak` kemudian dihapus kembali.
