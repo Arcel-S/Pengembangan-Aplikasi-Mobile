@@ -236,3 +236,68 @@ KolomTeks (stateless: OutlinedTextField) ─────────────
 | Rotasi Sebelum (`remember` vs `Saveable`) | Rotasi Sesudah (`remember` Hilang) | State Hoisting 3 Kolom | Bug Dua Sumber Kebenaran |
 | :---: | :---: | :---: | :---: |
 | ![Rotasi Sebelum](./screenshot_p4_rotasi_sebelum.png) | ![Rotasi Sesudah](./screenshot_p4_rotasi_sesudah.png) | ![Hoisting](./screenshot_p4_hoisting.png) | ![Bug 2 Sumber](./screenshot_p4_dua_sumber.png) |
+
+---
+
+## 11. Pertemuan 5 — Navigasi Antar Layar (`Pertemuan_5`)
+
+Dilanjutkan pada branch `Pertemuan_5` (bercabang dari `Pertemuan_4`) untuk mengganti toggle layar manual `if (diForm)` menjadi navigasi multi-layar Compose Multiplatform berbasis rute bertipe, `NavHost`, `NavigationBar` 3 tab, dan layar detail reaktif.
+
+### Peta Navigasi Lima Layar LaporKampus
+
+```text
+[NavigationBar: 3 Tab Utama — pindahTab() + popUpTo(start) + saveState + restoreState]
+  ├── RuteBeranda (LayarUtama: Daftar Laporan + FAB)
+  │     ├── ketuk kartu (bawa argumen id: Int) ──▶ RuteDetail(id) [LayarDetail + DetailViewModel]
+  │     │                                                └── tombol "< Kembali" / System Back ──▶ RuteBeranda
+  │     └── tombol FAB "+" ────────────────────────▶ RuteForm [FormLaporanScreen + LaunchedEffect]
+  │                                                      ├── Batal / "< Kembali" ──▶ popBackStack()
+  │                                                      └── Kirim sukses ──▶ RuteDetail(idBaru) { popUpTo<RuteBeranda>(); launchSingleTop = true }
+  ├── RuteAsisten (LayarAsisten: Placeholder tab Asisten AI untuk Pertemuan 9 + draf input)
+  └── RuteProfil  (LayarProfil: Identitas pelapor, platform aktif, dan ringkasan laporan)
+```
+
+### Ringkasan Implementasi (`Pertemuan5: Bagian 1–3`)
+
+- **Bagian 1 (`Pertemuan5: Bagian 1`) — Rute Bertipe, Dependency, dan `NavHost`:**
+  - `gradle/libs.versions.toml`, `build.gradle.kts`, dan `shared/build.gradle.kts`: menambahkan `org.jetbrains.androidx.navigation:navigation-compose` (`2.10.0`) dan plugin `org.jetbrains.kotlin.plugin.serialization` (`2.4.21`).
+  - `shared/src/commonMain/kotlin/org/example/project/nav/Rute.kt`: mendefinisikan 5 rute `@Serializable` (`RuteBeranda`, `RuteDetail(val id: Int)`, `RuteForm`, `RuteAsisten`, `RuteProfil`).
+  - `shared/src/commonMain/kotlin/org/example/project/ui/LayarUtama.kt` & `DaftarLaporan.kt`: mengubah layar daftar agar bersifat UDF murni menerima lambda event `bukaDetail: (Int) -> Unit` dan `bukaForm: () -> Unit` (tanpa mengenal `NavController`) serta membaca `PenyimpananLaporan.daftar.collectAsState()`.
+- **Bagian 2 (`Pertemuan5: Bagian 2`) — Back Stack, Opsi `navigate`, dan Menu Bawah 3 Tab:**
+  - `shared/src/commonMain/kotlin/org/example/project/ui/FormLaporanScreen.kt`: menambahkan parameter `selesai`, tombol `kembali`, dan `LaunchedEffect(state.pesan) { if (state.pesan != null) selesai() }` agar otomatis kembali setelah laporan terkirim tanpa menulis efek samping langsung di badan composable.
+  - `shared/src/commonMain/kotlin/org/example/project/nav/Tab.kt` & `PindahTab.kt`: mendefinisikan 3 tab (`Beranda`, `Asisten`, `Profil`) serta `pindahTab(nav, rute)` dengan `popUpTo(nav.graph.findStartDestination().id) { saveState = true }`, `launchSingleTop = true`, dan `restoreState = true`.
+  - `shared/src/commonMain/kotlin/org/example/project/ui/LayarSekunder.kt` & `App.kt`: membungkus `NavHost` dengan `Scaffold(bottomBar = NavigationBar { ... })` yang mendeteksi tab aktif via `currentBackStackEntryAsState()` + `hasRoute(...)`, serta membuang `RuteForm` dari back stack saat membuka `RuteDetail(idBaru)` setelah submit (`popUpTo<RuteBeranda>(); launchSingleTop = true`).
+- **Bagian 3 (`Pertemuan5: Bagian 3`) — `DetailUiState`, `DetailViewModel`, dan Layar Detail Reaktif:**
+  - `shared/src/commonMain/kotlin/org/example/project/data/PenyimpananLaporan.kt`: menambahkan `ubahStatus(id, statusBaru)` agar perubahan status laporan memperbarui `StateFlow` terpusat secara reaktif.
+  - `shared/src/commonMain/kotlin/org/example/project/ui/DetailViewModel.kt`: mendefinisikan `sealed class DetailUiState` (`Memuat`, `Ada(laporan)`, `TidakDitemukan`) serta `DetailViewModel(id)` yang memetakan `PenyimpananLaporan.daftar` dengan `.map { ... }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), DetailUiState.Memuat)`.
+  - `shared/src/commonMain/kotlin/org/example/project/ui/LayarDetail.kt`: menampilkan indikator `CircularProgressIndicator()` untuk `Memuat`, pesan `"Laporan tidak ditemukan"` untuk `TidakDitemukan`, serta detail judul, lokasi, `LabelStatus(laporan.status)`, `laporan.status.label()`, dan tombol ubah status (`Proses` / `Selesai`) untuk `Ada`.
+
+### Catatan Hasil Eksperimen Tugas Bagian 1–3
+
+| Eksperimen | Skenario Uji | Hasil Aktual yang Teramati |
+| :--- | :--- | :--- |
+| **Tugas Bagian 1 #3** | Buka Beranda -> Detail `#1` -> tekan tombol Back Android | Kembali ke Beranda (`MainActivity` tetap aktif, tidak keluar aplikasi seperti toggle `if`). |
+| **Tugas Bagian 1 #4** | Hapus `@Serializable` dari `RuteDetail` | Kompilasi `:shared:compileKotlinJvm` berhasil (`BUILD SUCCESSFUL`), tetapi crash saat `NavHost` dibangun: `kotlinx.serialization.SerializationException: Serializer for class 'RuteDetail' is not found. Please ensure that class is marked as '@Serializable' and that the serialization compiler plugin is applied.` |
+| **Tugas Bagian 2 #2–3** | Ketuk tab `Asisten -> Profil -> Asisten -> Profil`, lalu hitung Back hingga keluar ke Launcher | **Tanpa `popUpTo`** (`nav.navigate(rute)` polos): keluar pada **`Back #5`**. **Dengan `pindahTab`**: kembali ke Beranda pada `Back #1` lalu keluar pada **`Back #2`**. |
+| **Tugas Bagian 2 #4** | Hapus `restoreState = true` saja saat pindah tab | Draf teks `"Cek AC Bocor"` di tab `Asisten` hilang menjadi `""` ketika pindah ke `Profil` dan kembali ke `Asisten`. Dengan `restoreState = true`, teks `"Cek AC Bocor Lab. IOT"` tetap pulih. |
+| **Tugas Bagian 3 #2–3** | Uji `id = 999` dan ubah status di Detail `#1` | `RuteDetail(999)` menampilkan `"Laporan tidak ditemukan"`; menekan **Selesai** pada Detail `#1` langsung memperbarui layar Detail menjadi `"Selesai: Ditangani petugas"` dan sinkron di daftar Beranda (`1 dari 3 laporan aktif`). |
+| **Tugas Bagian 3 #4** | Panggil `nav.navigate("detail/abc")` pada rute string `"detail/{itemId}"` bertipe `NavType.IntType` | Gagal saat navigasi: `java.lang.IllegalArgumentException: Navigation destination that matches route detail/abc cannot be found in the navigation graph ComposeNavGraph startDestination={Destination route=home}`. |
+
+### Pengujian Unit (`NavigasiDanDetailViewModelTest.kt`)
+
+- `shared/src/jvmTest/kotlin/org/example/project/NavigasiDanDetailViewModelTest.kt`: memverifikasi state awal `DetailUiState.Memuat`, pemuatan laporan berdasarkan `id`, perubahan status reaktif `Baru` -> `Diproses` -> `Selesai`, `DetailUiState.TidakDitemukan` untuk `id = 999`, serta pembaruan otomatis dari `TidakDitemukan` ke `Ada` ketika laporan baru ditambahkan ke `PenyimpananLaporan`.
+- Total hasil unit test: **`22` test JVM (`:shared:jvmTest`) dan `9` test host Android (`:shared:testAndroidHostTest`) lulus (`0` gagal, `0` dilewati)**.
+
+### Screenshot Aplikasi Pertemuan 5 (2 Platform & Kelima Layar)
+
+| Desktop (JVM Compose) | Beranda Android (`Pixel_API_36`) | Form Laporan (`AC Bocor` · `Lab. IOT`) | Detail Otomatis Terbuka (`#4`) |
+| :---: | :---: | :---: | :---: |
+| ![Desktop P5](./screenshot_desktop_p5.png) | ![Android P5](./screenshot_android_p5.png) | ![Form P5](./screenshot_p5_form.png) | ![Detail Baru P5](./screenshot_p5_detail_baru.png) |
+
+| Beranda Setelah Kembali (Skip Form) | Detail `#1` Awal (`Baru`) | Detail `#1` Setelah Klik `Selesai` | Beranda Ikut Ter-update (`Selesai`) |
+| :---: | :---: | :---: | :---: |
+| ![Beranda Baru](./screenshot_p5_beranda_baru.png) | ![Detail Awal](./screenshot_p5_detail.png) | ![Detail Selesai](./screenshot_p5_detail_selesai.png) | ![Beranda Ubah Status](./screenshot_p5_beranda_ubah_status.png) |
+
+| Tab `Asisten` (`restoreState` Pulih) | Tab `Profil` (Ringkasan Laporan) | Detail `id = 999` (`TidakDitemukan`) |
+| :---: | :---: | :---: |
+| ![Asisten](./screenshot_p5_asisten.png) | ![Profil](./screenshot_p5_profil.png) | ![Tidak Ditemukan](./screenshot_p5_tidak_ditemukan.png) |
