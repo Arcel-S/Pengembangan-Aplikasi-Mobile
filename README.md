@@ -301,3 +301,53 @@ Dilanjutkan pada branch `Pertemuan_5` (bercabang dari `Pertemuan_4`) untuk mengg
 | Tab `Asisten` (`restoreState` Pulih) | Tab `Profil` (Ringkasan Laporan) | Detail `id = 999` (`TidakDitemukan`) |
 | :---: | :---: | :---: |
 | ![Asisten](./screenshot_p5_asisten.png) | ![Profil](./screenshot_p5_profil.png) | ![Tidak Ditemukan](./screenshot_p5_tidak_ditemukan.png) |
+
+
+---
+
+## 12. Pertemuan 6 — Networking REST API dengan Ktor (`Pertemuan_6`)
+
+Dilanjutkan pada branch `Pertemuan_6` (bercabang dari `Pertemuan_5`) agar daftar laporan dan pengiriman laporan terhubung ke REST API melalui Ktor Client + `kotlinx.serialization`, pola repository (`Sumber`), serta empat keadaan layar (`Memuat`, `Berhasil`, `Gagal`, dan tantangan `Kosong`).
+
+### Konfigurasi Platform & Server Mock API
+
+- `gradle/libs.versions.toml`, `shared/build.gradle.kts`, dan `androidApp/src/main/AndroidManifest.xml`:
+  - Menambahkan library Ktor Client `3.0.3` (`ktor-client-core`, `ktor-client-content-negotiation`, `ktor-serialization-kotlinx-json`) dan `kotlinx-serialization-json` `1.7.3` pada `commonMain`.
+  - Memasang engine spesifik platform: `ktor-client-okhttp` (`androidMain`), `ktor-client-cio` (`jvmMain`), dan `ktor-client-darwin` (`iosMain`).
+  - Menambahkan `<uses-permission android:name="android.permission.INTERNET" />` dan `android:usesCleartextTraffic="true"` di `androidApp/src/main/AndroidManifest.xml` untuk pengujian mock server lokal.
+- `mock-server/server.py`: mock REST API ringan berbasis stdlib Python (`ThreadingHTTPServer` port `18080`) yang menyediakan `GET /laporan`, `GET /laporan/{id}` (HTTP `404` jika tidak ada), `POST /laporan` (HTTP `201`), `PUT /laporan/{id}`, serta field tambahan `"dibuatPada"` pada JSON respons.
+  - Jalankan sebelum membuka aplikasi: `python3 mock-server/server.py` (Android Emulator mengakses `BASE_URL = "http://10.0.2.2:18080"`, sedangkan Desktop JVM meneruskan `"http://127.0.0.1:18080"` lewat `desktopApp`).
+
+### Ringkasan Implementasi
+
+- `shared/src/commonMain/kotlin/org/example/project/data/LaporanDto.kt`: `@Serializable` `LaporanDto`, `LaporanBaruDto`, `LaporanStatusDto`, serta extension mapper `LaporanDto.keLaporan()` (cabang `else` memetakan status tidak dikenal secara aman ke `StatusLaporan.Baru`).
+- `shared/src/commonMain/kotlin/org/example/project/data/Jaringan.kt`: `buatClient()` tunggal untuk seluruh aplikasi dengan plugin `ContentNegotiation` (`ignoreUnknownKeys = true`), `HttpTimeout` (`requestTimeoutMillis = 10_000`), dan `expectSuccess = true`.
+- `shared/src/commonMain/kotlin/org/example/project/data/LaporanApi.kt`: `const val BASE_URL` dan kelas `LaporanApi` (`semua()`, `ambil(id)`, `kirim(baru)`, `ubahStatus(id, payload)`).
+- `shared/src/commonMain/kotlin/org/example/project/data/Pesan.kt`: `artiStatus(kode)` (termasuk cabang `3xx -> "pengalihan"`) dan `pesanUntuk(e)` untuk `HttpRequestTimeoutException`, `ClientRequestException` (`404`), `ServerResponseException`, dan gangguan konektivitas.
+- `shared/src/commonMain/kotlin/org/example/project/data/Sumber.kt` & `SumberLaporanJaringan.kt`: menambahkan `semua()` dan `kirim(baru)` ke kontrak `Sumber<T>`, memperbarui `SumberLaporanPalsu`, serta mengimplementasikan `SumberLaporanJaringan`.
+- `shared/src/commonMain/kotlin/org/example/project/ui/DaftarUiState.kt`, `DaftarViewModel.kt`, `DaftarScreen.kt`, & `LayarUtama.kt`: mendefinisikan `sealed interface DaftarUiState` (`Memuat`, `Berhasil`, `Gagal`, `Kosong`), `DaftarViewModel(sumber)` dengan rethrow `CancellationException`, serta merender keempat keadaan melalui `when (val s = state)` dan tombol **Coba lagi**.
+- `shared/src/commonMain/kotlin/org/example/project/ui/FormLaporanUiState.kt`, `FormLaporanViewModel.kt`, `FormLaporanScreen.kt`, `DetailViewModel.kt`, `LayarSekunder.kt`, & `App.kt`: menyuntikkan satu instance `SumberLaporanJaringan` dari `App.kt`, memanggil `sumber.kirim(s.keLaporan())` dari form, mempertahankan isi form saat gagal, dan hanya kembali/navigasi ke detail ketika `state.pesan == "Laporan terkirim"`.
+
+### Catatan Hasil Eksperimen Tugas Minggu 6
+
+| Eksperimen | Skenario Uji | Hasil Aktual yang Teramati |
+| :--- | :--- | :--- |
+| **Bagian 2 #4** | Mematikan `ignoreUnknownKeys` (`false`) pada JSON yang memiliki kunci tambahan | `JsonConvertException: Illegal input: Unexpected JSON token at offset 43: Encountered an unknown key 'username' at path: $.name` (pada `RemoteUser` / `jsonplaceholder`), dan `SerializationException` menyebut kunci `'dibuatPada'` pada `LaporanDto`. |
+| **Bagian 3 #2** | Mode pesawat aktif di emulator Android -> Muat ulang -> matikan mode pesawat -> klik `Coba lagi` | Menampilkan pesan `"Tidak bisa terhubung. Periksa internet."` + tombol `Coba lagi`; setelah koneksi kembali & `Coba lagi` ditekan, daftar laporan dari server langsung tampil (`3 dari 4 laporan aktif`). |
+| **Bagian 3 #3** | Kirim form saat mode pesawat aktif | Form **tidak** menutup/kembali ke daftar; isi `Judul` (`"Lampu Lab"`) & `Lokasi` (`"Lab. IOT"`) tetap utuh dan muncul kartu pesan `"Tidak bisa terhubung. Periksa internet."`. |
+| **Bagian 3 #4** | Menambah `data object Kosong : DaftarUiState` sebelum menambah cabang di `when` `DaftarScreen.kt` | Compiler gagal di `:shared:compileKotlinJvm` dengan pesan: `'when' expression must be exhaustive. Add the 'Kosong' branch or an 'else' branch.` (`NO_ELSE_IN_WHEN` di `DaftarScreen.kt` baris 28). |
+
+### Pengujian Unit (`NetworkingDanKtorTest.kt`)
+
+- `shared/src/jvmTest/kotlin/org/example/project/NetworkingDanKtorTest.kt`: menguji `artiStatus` (`2xx/3xx/4xx/5xx`), `LaporanDto.keLaporan()`, eksperimen `ignoreUnknownKeys = false` vs `true`, `SumberLaporanJaringan` + `LaporanApi` terhadap `HttpServer` lokal (status `500` -> `Gagal`, pulih `200` -> `Berhasil`, `404` -> `"Laporan tidak ditemukan."`, `POST /laporan` -> `"Laporan terkirim"` + `idTerkirim`), keadaan `DaftarUiState.Kosong`, dan ketahanan input `FormLaporanViewModel` saat `HttpRequestTimeoutException`.
+- Total unit test setelah perubahan akhir: **`26` test JVM (`:shared:jvmTest`) dan `9` test host Android (`:shared:testAndroidHostTest`) lulus (`0` gagal, `0` dilewati)**.
+
+### Screenshot Aplikasi Pertemuan 6 (Android, Desktop, Mode Pesawat, & Form)
+
+| Desktop (JVM Compose + Ktor CIO) | Beranda Android (`Pixel_API_36` + Ktor OkHttp) | Form Sukses `POST /laporan` -> Detail `#4` |
+| :---: | :---: | :---: |
+| ![Desktop P6](./screenshot_desktop_p6.png) | ![Android P6](./screenshot_android_p6.png) | ![Form Sukses P6](./screenshot_p6_form_sukses_detail.png) |
+
+| Form Gagal Saat Mode Pesawat (Input Utuh) | Daftar Error Mode Pesawat + `Coba lagi` | Pulih Setelah `Coba lagi` (`4` Laporan) |
+| :---: | :---: | :---: |
+| ![Form Gagal P6](./screenshot_p6_form_gagal.png) | ![Error Mode Pesawat P6](./screenshot_p6_error_mode_pesawat.png) | ![Pulih P6](./screenshot_p6_pulih_coba_lagi.png) |
