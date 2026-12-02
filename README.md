@@ -193,3 +193,46 @@ Dilanjutkan pada branch `Pertemuan_3` (bercabang dari `Pertemuan_2`) untuk memba
 | ![spacedBy](./screenshot_p3_spaced_by.png) | ![SpaceBetween](./screenshot_p3_space_between.png) | ![Center](./screenshot_p3_center.png) |
 
 ![Eksperimen Bagian 1-3](./screenshot_p3_eksperimen.png)
+
+---
+
+## 10. Pertemuan 4 — State dan MVVM (`Pertemuan_4`)
+
+Dilanjutkan pada branch `Pertemuan_4` (bercabang dari `Pertemuan_3`) untuk mengimplementasikan form laporan **LaporKampus** dengan State, State Hoisting, dan arsitektur MVVM.
+
+### Bagian 1 (`Pertemuan4: Bagian 1`) — `remember`, `rememberSaveable`, dan Tiga Gaya State
+- `ui/FormLaporan.kt`: eksperimen `FormLaporanVariabelBiasa` (`var judul = ""` + `println(it)`), `FormLaporanTanpaRemember` (`var judul by mutableStateOf("")`), `FormLaporan` (uji rotasi `remember` vs `rememberSaveable`), dan `DemoTigaGayaState` (`state.value`, delegate `by`, destructuring pair + `mutableStateListOf`).
+- **Hasil eksperimen mengetik `AC` (`logcat` emulator `Pixel_API_36`)**:
+  - `var judul = ""`: mencetak `A`, lalu `C` — tidak pernah menjadi `"AC"` karena perubahan variabel biasa tidak memicu *recomposition* sehingga nilai UI tetap `""` (`0 dari 40`).
+  - `mutableStateOf("")` tanpa `remember`: mencetak `tanpaRemember: A`, lalu `tanpaRemember: ` (kosong), lalu `C`, lalu kosong — setiap ketikan memicu *recomposition* yang memanggil `mutableStateOf("")` baru.
+  - Rotasi layar (`remember` vs `rememberSaveable`): setelah layar diputar ke landscape, kolom `remember` kembali kosong (`0 dari 40`), sedangkan kolom `rememberSaveable` mempertahankan `"Proyektor rusak"` (`15 dari 40`).
+
+### Bagian 2 (`Pertemuan4: Bagian 2`) — `KolomTeks` Stateless dan State Hoisting
+- `ui/KolomTeks.kt`: composable stateless `KolomTeks(label, value, onValueChange, pesanGalat, ...)` yang dipakai ulang pada `FormLaporan` untuk **judul**, **lokasi**, dan **deskripsi**, lengkap dengan tombol **Kosongkan** dan kartu `Pratinjau`.
+- **Eksperimen kesalahan umum *dua sumber kebenaran*** (`FormLaporanSalahDuaSumber` / `KolomTeksDuaSumberSalah`): ketika `Kosongkan` ditekan, state parent kembali `""`, tetapi teks di kolom anak (`"Proyektor mati"` dan `"GKU 1"`) gagal ikut terhapus karena komponen anak menyimpan `remember { mutableStateOf(value) }` sendiri. Perbaikannya adalah menghapus state lokal tersebut agar parent menjadi sumber kebenaran tunggal.
+- **Diagram Aliran Data (`State Turun, Event Naik`)**:
+
+```text
+FormLaporan / FormLaporanScreen (pemilik state: judul, lokasi, deskripsi, galatJudul)
+  │                                                         ▲
+  │ state turun: value, pesanGalat                          │ event naik: onValueChange(teksBaru)
+  ▼                                                         │
+KolomTeks (stateless: OutlinedTextField) ───────────────────┘
+```
+
+### Bagian 3 (`Pertemuan4: Bagian 3`) — `FormLaporanUiState`, `FormLaporanViewModel`, `FormLaporanScreen`, dan `PenyimpananLaporan`
+- `ui/FormLaporanUiState.kt`: state immutable berisi `judul`, `lokasi`, `deskripsi`, `prioritas`, `sedangMengirim`, `pesan`, serta computed property `galatJudul` (`"Judul minimal 3 huruf"`) dan `bisaKirim` (`judul.trim().length >= 3 && lokasi.isNotBlank() && !sedangMengirim`).
+- `ui/FormLaporanViewModel.kt`: `MutableStateFlow` private + `StateFlow` publik, `ubahJudul` (`take(40)`), `ubahLokasi`, `ubahDeskripsi`, `kosongkan`, dan `kirim()` dengan `viewModelScope.launch`.
+- `data/PenyimpananLaporan.kt` & `App.kt`: menyambungkan form ke `LayarUtama` melalui `PenyimpananLaporan.daftar.collectAsState()` dan toggle sementara `if (diForm)` menggunakan `rememberSaveable`.
+- `shared/src/jvmTest/kotlin/org/example/project/StateFlowDanViewModelTest.kt`: memverifikasi `FormLaporanViewModel`, `bisaKirim`, dan eksperimen urutan nilai `StateFlow` (`""` -> `"AC"` -> `"Proyektor"` -> `"AC"` -> `"AC"` menghasilkan emisi `["" , "AC", "Proyektor", "AC"]`).
+- **Eksperimen tombol kembali Android saat `if (diForm)` terbuka (Bagian 4 #4)**: menekan `KEYCODE_BACK` saat `FormLaporanScreen` sedang tampil lewat `if (diForm)` langsung menutup `MainActivity` dan keluar ke *Home launcher* (`NexusLauncherActivity`), bukan kembali ke layar daftar, karena belum memakai *back stack* navigasi (dibahas pada Pertemuan 5).
+
+### Screenshot Aplikasi dan Eksperimen Pertemuan 4
+
+| Desktop (JVM) | Form MVVM Setelah Rotasi Landscape | Form Berhasil Kirim | Daftar Setelah Ditambah (`#4`) |
+| :---: | :---: | :---: | :---: |
+| ![Desktop P4](./screenshot_desktop_p4.png) | ![VM Rotasi](./screenshot_p4_vm_rotasi.png) | ![Form P4](./screenshot_p4_form.png) | ![Android P4](./screenshot_android_p4.png) |
+
+| Rotasi Sebelum (`remember` vs `Saveable`) | Rotasi Sesudah (`remember` Hilang) | State Hoisting 3 Kolom | Bug Dua Sumber Kebenaran |
+| :---: | :---: | :---: | :---: |
+| ![Rotasi Sebelum](./screenshot_p4_rotasi_sebelum.png) | ![Rotasi Sesudah](./screenshot_p4_rotasi_sesudah.png) | ![Hoisting](./screenshot_p4_hoisting.png) | ![Bug 2 Sumber](./screenshot_p4_dua_sumber.png) |
