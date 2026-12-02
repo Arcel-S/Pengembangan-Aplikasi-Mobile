@@ -16,6 +16,8 @@ import org.example.project.data.PenyimpananLaporan
 import org.example.project.data.Sumber
 import org.example.project.model.Laporan
 import org.example.project.model.StatusLaporan
+import org.example.project.model.label
+import org.example.project.platform.Pemberitahu
 
 /** Tiga kemungkinan keadaan layar detail laporan (Modul 5 Langkah 7). */
 sealed class DetailUiState {
@@ -32,6 +34,7 @@ sealed class DetailUiState {
 class DetailViewModel(
     private val id: Int,
     private val sumber: Sumber<Laporan>? = null,
+    private val pemberitahu: Pemberitahu? = null,
     private val onSimpanStatus: (suspend (Int, StatusLaporan) -> Unit)? = null,
 ) : ViewModel() {
     private val pemicuMuat = MutableStateFlow(0)
@@ -55,6 +58,10 @@ class DetailViewModel(
         initialValue = DetailUiState.Memuat,
     )
 
+    fun kabari(status: String) {
+        pemberitahu?.tampilkan("Laporan #$id", status)
+    }
+
     fun ubahStatus(statusBaru: StatusLaporan) {
         viewModelScope.launch {
             try {
@@ -64,6 +71,7 @@ class DetailViewModel(
                     PenyimpananLaporan.ubahStatus(id, statusBaru)
                 }
                 pemicuMuat.value++
+                kabari(statusBaru.label())
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
