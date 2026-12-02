@@ -351,3 +351,55 @@ Dilanjutkan pada branch `Pertemuan_6` (bercabang dari `Pertemuan_5`) agar daftar
 | Form Gagal Saat Mode Pesawat (Input Utuh) | Daftar Error Mode Pesawat + `Coba lagi` | Pulih Setelah `Coba lagi` (`4` Laporan) |
 | :---: | :---: | :---: |
 | ![Form Gagal P6](./screenshot_p6_form_gagal.png) | ![Error Mode Pesawat P6](./screenshot_p6_error_mode_pesawat.png) | ![Pulih P6](./screenshot_p6_pulih_coba_lagi.png) |
+
+
+---
+
+## 13. Pertemuan 7 — Penyimpanan Lokal dan Offline-First (`Pertemuan_7`)
+
+Dilanjutkan pada branch `Pertemuan_7` (bercabang dari `Pertemuan_6`) untuk mengganti penyimpanan daftar sementara di memori menjadi **SQLDelight** lintas platform, arsitektur **offline-first**, serta **draf form otomatis**.
+
+### Konfigurasi SQLDelight & Skema `.sq`
+
+- `gradle/libs.versions.toml`, `build.gradle.kts`, dan `shared/build.gradle.kts`:
+  - Memasang plugin `app.cash.sqldelight` versi **`2.4.1`** (kompatibel dengan AGP `9.1.1` DSL `com.android.kotlin.multiplatform.library` dan Kotlin `2.4.21`) serta mendaftarkan database `LaporKampusDb` pada package `org.example.project.db`.
+  - Dependensi: `sqldelight-runtime` + `sqldelight-coroutines` (`coroutines-extensions`) di `commonMain`, `sqldelight-android-driver` (`androidMain`), `sqldelight-sqlite-driver` (`jvmMain`), dan `sqldelight-native-driver` (`iosMain`).
+  - Task generator `:shared:generateCommonMainLaporKampusDbInterface` menghasilkan `LaporKampusDb.kt`, `LaporanEntity.kt`, `LaporanQueries.kt`, `Draf.kt`, dan `DrafQueries.kt`.
+- `shared/src/commonMain/sqldelight/org/example/project/db/Laporan.sq`:
+  - Mendefinisikan `LaporanEntity` (`id INTEGER NOT NULL PRIMARY KEY`, `judul TEXT NOT NULL`, `lokasi TEXT NOT NULL`, `status TEXT NOT NULL`, `petugas TEXT`, `catatan TEXT` — tanpa `AUTOINCREMENT` karena `id` berasal dari server) beserta query `semua`, `byId`, `simpan` (`INSERT OR REPLACE`), dan `hapusSemua`.
+- `shared/src/commonMain/sqldelight/org/example/project/db/Draf.sq`:
+  - Mendefinisikan tabel `Draf` berbaris tunggal (`id = 1`, `judul`, `lokasi`, `deskripsi`) beserta `simpanDraf`, `ambilDraf`, dan `hapusDraf`.
+
+### `DriverFactory`, `SumberLaporanOffline`, dan Draf Otomatis
+
+- `shared/src/commonMain/kotlin/org/example/project/db/DriverFactory.kt` dan implementasi per platform:
+  - `androidMain`: `AndroidSqliteDriver(LaporKampusDb.Schema, context, "laporkampus.db")` (`context` dikirim dari `MainActivity`).
+  - `jvmMain`: `JdbcSqliteDriver("jdbc:sqlite:laporkampus.db", Properties(), LaporKampusDb.Schema)` (berkas persisten di desktop + idempoten saat dibuka ulang).
+  - `iosMain`: `NativeSqliteDriver(LaporKampusDb.Schema, "laporkampus.db")`.
+- `shared/src/commonMain/kotlin/org/example/project/data/SumberLaporanOffline.kt`:
+  - Mengubah `LaporanEntity` -> `Laporan` (`keLaporan()`, `id = id.toInt()`) dan memantau tabel secara reaktif lewat `semua().asFlow().mapToList(Dispatchers.Default)`.
+  - `segarkan()` selalu mengambil data dari `api.semua()` **lebih dulu**; baru setelah berhasil, menulis `hapusSemua()` dan semua `simpan(...)` di dalam `db.transaction { ... }`.
+  - Juga menangani detail (`byId` reaktif + fallback offline), `kirim` + cache ke DB, `ubahStatus`, dan pembungkus query `Draf` (`ambilDraf`, `simpanDraf`, `hapusDraf`) agar ViewModel tidak memegang `DrafQueries` langsung.
+- `shared/src/commonMain/kotlin/org/example/project/ui/DaftarViewModel.kt` & `DaftarScreen.kt`:
+  - Daftar laporan (`StateFlow<List<Laporan>>`) selalu bersumber dari database lokal; kegagalan jaringan turun pangkat menjadi banner krem (`Color(0xFFF6EDCF)`) `"Offline. Menampilkan data terakhir."` + tombol **Coba lagi** di atas daftar (tidak mengganti daftar yang tersimpan).
+- `shared/src/commonMain/kotlin/org/example/project/ui/FormLaporanViewModel.kt`, `App.kt`, `androidApp/.../MainActivity.kt`, `desktopApp/.../main.kt`, `iosMain/.../MainViewController.kt`:
+  - Memulihkan draf lama di `init`, menyimpan otomatis dengan `debounce(500)` hanya saat ada perubahan pengguna, tetap mempertahankan draf bila kirim gagal saat offline, dan menghapus draf ketika kirim berhasil (`"Laporan terkirim"`).
+
+### Pengujian Unit & Hasil Eksperimen (`PenyimpananLokalTest.kt`)
+
+- `shared/src/jvmTest/kotlin/org/example/project/PenyimpananLokalTest.kt`:
+  - Menguji panggilan `simpan` 2 kali -> `executeAsList()` dan mencetak baris `LaporanEntity` (`id=8` dan `id=7`).
+  - Menguji persistensi driver JVM berbasis berkas lintas 2 sesi buka-tutup.
+  - Menguji skenario offline-first (tutup + buka ulang saat server `503`), autosave draf `debounce(500)`, gagal kirim mempertahankan draf, dan sukses kirim menghapus draf.
+  - Menguji eksperimen membalik urutan `segarkan()` (`hapusSemua()` sebelum `api.semua()` tanpa transaksi) saat gagal: baris DB turun menjadi `0`, membuktikan kenapa panggilan jaringan wajib dijalankan sebelum `db.transaction`.
+- Total unit test lulus: **`30` test JVM (`:shared:jvmTest`) dan `9` test host Android (`:shared:testAndroidHostTest`) lulus (`0` gagal, `0` dilewati)**.
+
+### Screenshot Aplikasi Pertemuan 7 (Android Offline Restart, Draf Pulih, Kirim Sukses, & Desktop)
+
+| Desktop (JVM SQLite Berkas) | Android Online Awal (`Pixel_API_36`) |
+| :---: | :---: |
+| ![Desktop P7](./screenshot_desktop_p7.png) | ![Android P7 Online](./screenshot_android_p7.png) |
+
+| Mode Pesawat + Tutup & Buka Ulang (Daftar Tetap Ada) | Draf Form Otomatis Pulih Setelah Force-Stop | Kirim Setelah Koneksi Pulih (`#4`) + Draf Terhapus |
+| :---: | :---: | :---: |
+| ![Offline Restart P7](./screenshot_p7_offline_restart.png) | ![Draf Pulih P7](./screenshot_p7_draf_pulih.png) | ![Kirim Sukses P7](./screenshot_p7_kirim_sukses.png) |
