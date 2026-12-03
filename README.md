@@ -453,3 +453,9 @@ Dilanjutkan pada branch `Pertemuan_8` (bercabang dari `Pertemuan_7`) untuk memis
 | Izin Kamera Ditolak 1x (Penjelasan) | Izin Ditolak 2x (`Buka Pengaturan`) | Notifikasi Lokal Status (`Laporan #4`) |
 | :---: | :---: | :---: |
 | ![Izin Ditolak 1x P8](./screenshot_p8_izin_ditolak_sekali.png) | ![Izin Permanen P8](./screenshot_p8_izin_permanen.png) | ![Notifikasi P8](./screenshot_p8_notifikasi.png) |
+
+### Rekaman Layar Singkat 3 Jalur Izin Kamera (Android `Pixel_API_36`)
+
+- **Jalur 1 — Diizinkan (`While using the app` -> Kamera -> Foto terlampir `3 KB`):** [`video_p8_jalur1_diizinkan.mp4`](./video_p8_jalur1_diizinkan.mp4)
+- **Jalur 2 — Ditolak 1x (Penjelasan spesifik, form tetap bisa dikirim):** [`video_p8_jalur2_ditolak_sekali.mp4`](./video_p8_jalur2_ditolak_sekali.mp4)
+- **Jalur 3 — Ditolak 2x (Pesan permanen + ketuk ulang tanpa dialog + `Buka Pengaturan`):** [`video_p8_jalur3_ditolak_duakali.mp4`](./video_p8_jalur3_ditolak_duakali.mp4)
