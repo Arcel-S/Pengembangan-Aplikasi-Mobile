@@ -14,12 +14,12 @@ import org.example.project.data.buatClient
 const val GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/models"
 
 /** Model Gemini aktif sesuai ai.google.dev/gemini-api/docs/models (Desember 2026). */
-const val GEMINI_MODEL = "gemini-3.8-flash"
+const val GEMINI_MODEL = "gemini-3.5-flash-lite"
 const val URL_GEMINI = "$GEMINI_BASE_URL/$GEMINI_MODEL:generateContent"
 
 /** Mengembalikan [AsistenGemini] bila kunci API terisi, atau [AsistenPalsu] untuk pengembangan/uji tanpa kuota. */
 fun buatAsisten(kunci: String): AsistenLaporan =
-    if (kunci.isNotBlank()) AsistenGemini(buatClient(timeoutMs = 15_000), kunci)
+    if (kunci.isNotBlank()) AsistenGemini(buatClient(timeoutMs = 30_000), kunci)
     else AsistenPalsu()
 
 /** Implementasi [AsistenLaporan] menggunakan Gemini REST API dengan keluaran JSON terstruktur. */
@@ -51,7 +51,8 @@ class AsistenGemini(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Result.failure(e)
+            val aman = e.message?.replace(kunci, "[REDACTED]") ?: "Gagal menghubungi Gemini"
+            Result.failure(IllegalStateException(aman))
         }
     }
 }

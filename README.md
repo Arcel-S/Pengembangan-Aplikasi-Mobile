@@ -468,7 +468,7 @@ Dilanjutkan pada branch `Pertemuan_9` (bercabang dari `Pertemuan_8`) untuk mengh
 
 ### Rancangan Prompt (V1 ke V2), Skema Keluaran, dan Model Aktif
 
-- **Model aktif (`AsistenGemini.kt`)**: menggunakan `gemini-3.8-flash` via `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent` (diverifikasi di `ai.google.dev/gemini-api/docs/models` Desember 2026; model lama seperti `gemini-1.5-flash` dan `gemini-2.5-flash` sudah tidak lagi dipakai).
+- **Model aktif (`AsistenGemini.kt`)**: menggunakan `gemini-3.5-flash-lite` via `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent` (diverifikasi langsung ke Gemini Live API dengan kunci di `local.properties`/env lokal serta redaksi `[REDACTED]` bila terjadi timeout/error HTTP; model lama `gemini-1.5-flash`, `gemini-2.5-flash`, dan `gemini-3.8-flash` tidak dipakai karena deprecated/tidak tersedia di server).
 - **Empat bagian prompt & perlindungan injeksi (`shared/src/commonMain/kotlin/org/example/project/ai/Prompt.kt`)**:
   - **Peran**: `"Kamu membantu admin fasilitas kampus ITERA."`
   - **Konteks**: daftar `GEDUNG`, daftar `KATEGORI` (`Pilihan.kt`), aturan kategori/urgensi.
@@ -496,18 +496,19 @@ Dilanjutkan pada branch `Pertemuan_9` (bercabang dari `Pertemuan_8`) untuk mengh
 | 9 | AC tidak dingin | AC | AC | AC | Cocok |
 | 10 | Meja dosen goyang | Perabot | Perabot | Perabot | Cocok |
 
-- **Akurasi Kategori**: V1 = **`8 dari 10` (`80%`)** -> setelah memperjelas aturan `Elektronik kelas` dan menambah contoh proyektor di `susunPrompt` (V2), meningkat menjadi **`9 dari 10` (`90%`)**.
+- **Akurasi Kategori Offline (`AsistenDanPromptTest`)**: V1 = **`8 dari 10` (`80%`)** -> setelah memperjelas aturan `Elektronik kelas` dan menambah contoh proyektor di `susunPrompt` (V2), meningkat menjadi **`9 dari 10` (`90%`)**.
+- **Verifikasi Live Gemini API (`gemini-3.5-flash-lite` + `prompt_v2` + `SKEMA_SARAN`)**: seluruh **`10 dari 10` (`100%`)** deskripsi uji termasuk kasus `#4` (`Air hujan masuk lewat plafon` -> `Bangunan`) diklasifikasikan tepat dalam JSON sesuai skema.
 - **Batasan Privasi & Pembatasan AI**: antarmuka `LayarAsisten` menampilkan peringatan agar pelapor **tidak mengirim NIM, nomor HP, nama orang, atau foto wajah**. `AsistenLaporan` hanya menerima string deskripsi, tidak pernah memanggil `kirim()` otomatis, dan pada kondisi gagal (`AsistenUiState.Gagal`) menyediakan tombol **Isi form manual** sambil menjaga pembatalan coroutine (`CancellationException` tetap dilempar ulang).
 
 ### Pengujian Unit & Verifikasi Emulator/Desktop (`AsistenDanPromptTest`, `AsistenGeminiHttpTest`, `AsistenViewModelTest`)
 
-- Total unit test lulus setelah perubahan akhir: **`43` test JVM (`:shared:jvmTest`) dan `15` test host Android (`:shared:testAndroidHostTest`) lulus (`0` gagal, `0` dilewati)**.
-- Mencakup uji struktur 4-bagian prompt + uji injeksi, serialisasi `SKEMA_SARAN` + `permintaan()`, simulasi `HttpServer` nyata untuk `AsistenGemini` (sukses 2 tahap, HTTP 429, `candidates` kosong / safety filter, kunci kosong, dan rethrow `CancellationException`), guard double-tap di `AsistenViewModel`, fallback `AsistenGagal`, serta `FormLaporanViewModel.terapkanSaran` dan koreksi `Urgensi` `Tinggi -> Sedang`.
-- Verifikasi langsung pada emulator `Pixel_API_36` dan Desktop JVM (`:desktopApp:run`): simulasi gagal menampilkan pesan aman + **Isi form manual**; saran sukses menampilkan kartu berlabel **Saran AI**; menekan **Pakai** menyalin isian ke form, pelapor mengoreksi urgensi ke **Sedang**, mengisi judul `AC GKU 1 netes`, dan menekan **Kirim** sendiri hingga laporan `#5` tersimpan dan terbuka di layar detail.
+- Total unit test lulus setelah perubahan akhir: **`44` test JVM (`:shared:jvmTest`) dan `15` test host Android (`:shared:testAndroidHostTest`) lulus (`0` gagal, `0` dilewati)**.
+- Mencakup uji struktur 4-bagian prompt + uji injeksi, serialisasi `SKEMA_SARAN` + `permintaan()`, simulasi `HttpServer` nyata untuk `AsistenGemini` (sukses 2 tahap, HTTP 429, `candidates` kosong / safety filter, kunci kosong, rethrow `CancellationException`, serta redaksi kunci API pada pesan timeout), guard double-tap di `AsistenViewModel`, fallback `AsistenGagal`, serta `FormLaporanViewModel.terapkanSaran` dan koreksi `Urgensi` `Tinggi -> Sedang`.
+- Verifikasi langsung pada emulator `Pixel_API_36` dan Desktop JVM (`:desktopApp:run`) dengan `GEMINI_API_KEY` lokal aktif (`gemini-3.5-flash-lite`): simulasi gagal menampilkan pesan aman + **Isi form manual**; saran sukses menampilkan kartu berlabel **Saran AI** dengan alasan asli dari Gemini; menekan **Pakai** menyalin isian ke form, pelapor mengoreksi urgensi ke **Sedang**, mengisi judul `AC netes GKU 1`, dan menekan **Kirim** sendiri hingga laporan `#4` tersimpan dan terbuka di layar detail.
 
 ### Screenshot Aplikasi Pertemuan 9 (Android & Desktop JVM)
 
-| Asisten AI — Kartu `Saran AI` | Simulasi Gagal + `Isi form manual` | Form Terisi + Koreksi `Sedang` | Detail Laporan `#5` Terkirim | Desktop Tab Asisten AI |
+| Asisten AI — Kartu `Saran AI` | Simulasi Gagal + `Isi form manual` | Form Terisi + Koreksi `Sedang` | Detail Laporan `#4` Terkirim | Desktop Tab Asisten AI |
 | :---: | :---: | :---: | :---: | :---: |
 | ![Kartu Saran P9](./screenshot_p9_asisten_saran.png) | ![Gagal P9](./screenshot_p9_asisten_gagal.png) | ![Form Koreksi P9](./screenshot_p9_form_koreksi.png) | ![Detail P9](./screenshot_android_p9.png) | ![Desktop P9](./screenshot_desktop_p9.png) |
 
