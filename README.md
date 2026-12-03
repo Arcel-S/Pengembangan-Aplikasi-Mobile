@@ -546,7 +546,7 @@ Dilanjutkan pada branch `Pertemuan_10` (bercabang dari `Pertemuan_9`) untuk meny
 ./gradlew :shared:testAndroidHostTest --console=plain
 ```
 
-- **Hasil terakhir**: **`63` test JVM (`23` suite) lulus (`0` gagal, `0` dilewati)**, **`27` test host Android (`10` suite) lulus**, dan **Kover JVM line coverage = `64.03%`** (lulus `koverVerifyJvm` dengan ambang minimal `60%`).
+- **Hasil terakhir**: **`64` test JVM (`23` suite) lulus (`0` gagal, `0` dilewati)**, **`27` test host Android (`10` suite) lulus**, dan **Kover JVM line coverage = `64.06%`** (`64.0556%`, lulus `koverVerifyJvm` dengan ambang minimal `60%`).
 - **Verifikasi runtime (`Pixel_API_36` & Desktop JVM)**: aplikasi berjalan normal dengan Koin DI melintasi tab Beranda, Detail, Asisten AI, dan Profil tanpa galat Logcat maupun crash desktop.
 
 ### Screenshot Verifikasi Test, Coverage, & Runtime Pertemuan 10
